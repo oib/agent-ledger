@@ -17,8 +17,13 @@ labels, and its comment thread carry everything. This file is the rule set;
     `verified`, `deploy-gated`, `pin-gap`. `needs-verify` is the validator
     queue marker.
   - `owner/` (exclusive): lane assignment (`owner/A` … `owner/operator`,
-    `owner/player`). Set **at dispatch/claim time, never at minting** — a fresh
-    row carries no `owner/` label; the director assigns when it enters a lane.
+    `owner/player`). Never set **at minting** — a fresh row carries no
+    `owner/` label. Ownership is established two ways: the director assigns
+    at dispatch (`owner/<lane>` + `state/ready`), or a coder **self-claims**
+    an unowned `state/ready` row — the `pick` flow: scan the queue, take one,
+    and flip `state/working` + `owner/<lane>` in the same step before any
+    investigation. `owner/player` is reserved for player/scenario rows;
+    audit rows claimed by a coder flip to `owner/<lane>` themselves.
   - `priority/`, `kind/`, `type/`, `env/` — per taxonomy (see
     `tools/bootstrap_labels.py`). `kind/security` and `mark/*` may combine.
 - **Latest `Prompt:` comment** — the binding prompt for the row.
@@ -62,6 +67,11 @@ labels, and its comment thread carry everything. This file is the rule set;
   connectivity.
 - **Scenario/player rows** (`mark/scenario`, `owner/player`): never carry any
   `state/*` label — `state/ready` is what puts a row into the coder queue.
+- **Premium-model routing** (optional convention): a `flow/premium-model`
+  label flags rows too hard for the default lanes (deep consensus reasoning,
+  cross-service debugging, security-critical design). The director routes
+  them to a stronger model or holds them — a standard lane that picks one
+  up must stop and escalate rather than attempt it.
 
 ## Ledger comments
 
@@ -83,6 +93,15 @@ labels, and its comment thread carry everything. This file is the rule set;
 - Coders do **not** push verified work to the main branch. After
   `Validator: verified <sha>` the **validator** pushes that exact sha
   fast-forward and fast-forwards the deploy checkouts.
+- **Verify-then-stack**: main moves fast, so verify refs go non-ff quickly —
+  that alone does not block verification. The validator checks each
+  `needs-verify` ref's parent vs `origin/main` and notes the gap in a
+  `Director:`/`Validator:` comment. For respins, compare patch-ids
+  (`git show <sha> --format= --patch | git patch-id --stable`); a
+  patch-identical respin of an already-verified sha can carry the verdict
+  with a comment citing the patch-id. Rebase+push is the validator's job
+  when the base conflict is mechanical; semantic conflicts go back to the
+  coder.
 - The sha must be **fetchable** before `state/needs-verify`: if it is not on
   the main branch yet, push it to a scratch ref (`git push origin <sha>:refs/heads/verify-<ROW>`).
   One canonical verify ref per row; patch-identical duplicates are deleted at
