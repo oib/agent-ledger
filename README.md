@@ -32,6 +32,7 @@ docs/
   prompts.md          copy-ready session prompts per lane
   self-hosting-gitea.md  Incus container + Gitea/Postgres/Redis install guide
   packages.md            Debian packages for the forge container and lane hosts
+  bot-accounts.md        lane bot users, scoped tokens, tea logins
 .gitea/ISSUE_TEMPLATE/task.md
 ledger.env.example
 ```
