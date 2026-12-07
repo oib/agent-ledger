@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.env
+prompts/PROMPT-*.md
+.close_guard_state.json
+.close_guard.lock
+close_guard.log
+*.bak-*
