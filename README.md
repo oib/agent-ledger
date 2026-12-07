@@ -29,11 +29,16 @@ docs/
   issue-ledger.md     the rules (roles, labels, ledger, close loop)
   coder-lane.md       the mechanical coder sequence, end to end
   tea-cli.md          tea/Gitea API quirks + GitHub notes
+  prompts.md          copy-ready session prompts per lane
+  self-hosting-gitea.md  Incus container + Gitea/Postgres/Redis install guide
 .gitea/ISSUE_TEMPLATE/task.md
 ledger.env.example
 ```
 
 ## Quickstart
+
+**No Gitea yet?** `docs/self-hosting-gitea.md` walks through an Incus
+container with Gitea + PostgreSQL + Redis from scratch (~30–45 min).
 
 1. **Clone** this repo next to your project checkout (or inside it — the tools
    only need a git context for `tea`).
