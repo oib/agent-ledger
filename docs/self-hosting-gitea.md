@@ -12,12 +12,12 @@ the container unless noted.
 On the Incus host (user in the `incus` group, or `sudo incus`):
 
 ```bash
-# pick a free IP on your bridge (example: 10.0.3.107 on lxcbr0)
+# pick a free IP on your bridge (example: 10.0.3.50 on lxcbr0)
 incus --project <project> launch images:debian/13/cloud gitea \
   --vm=false \
   -c user.user-data="" \
   -d root,size=20GiB \
-  -d eth0,ipv4.address=10.0.3.107
+  -d eth0,ipv4.address=10.0.3.50
 
 incus --project <project> start gitea
 incus --project <project> exec gitea -- bash
