@@ -31,6 +31,7 @@ docs/
   tea-cli.md          tea/Gitea API quirks + GitHub notes
   prompts.md          copy-ready session prompts per lane
   self-hosting-gitea.md  Incus container + Gitea/Postgres/Redis install guide
+  packages.md            Debian packages for the forge container and lane hosts
 .gitea/ISSUE_TEMPLATE/task.md
 ledger.env.example
 ```
