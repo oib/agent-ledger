@@ -1,0 +1,119 @@
+# The issue ledger — rules
+
+The forge issue is the row. There is no separate register: the issue body, its
+labels, and its comment thread carry everything. This file is the rule set;
+`docs/coder-lane.md` is the mechanical sequence.
+
+## What a row is
+
+- **Issue body** — freeform text plus a YAML **row card** between
+  `<!-- ledger-row:begin -->` and `<!-- ledger-row:end -->` markers. The card
+  holds the row's fields (`id`, `title`, `owner`, `kind`, `status`, `ready`,
+  `next_action`, `state`, `done_when`, `verify`, plus any project fields).
+  `rowcard.py` renders/parses/splices it; text outside the markers is never
+  rewritten.
+- **Labels** — the live state:
+  - `state/` (exclusive): `ready`, `held`, `working`, `needs-verify`,
+    `verified`, `deploy-gated`, `pin-gap`. `needs-verify` is the validator
+    queue marker.
+  - `owner/` (exclusive): lane assignment (`owner/A` … `owner/operator`,
+    `owner/player`). Set **at dispatch/claim time, never at minting** — a fresh
+    row carries no `owner/` label; the director assigns when it enters a lane.
+  - `priority/`, `kind/`, `type/`, `env/` — per taxonomy (see
+    `tools/bootstrap_labels.py`). `kind/security` and `mark/*` may combine.
+- **Latest `Prompt:` comment** — the binding prompt for the row.
+- **One `Status:` comment** — the editable summary
+  (`comment.py TARGET "Status: …" --status` edits it in place).
+- **The ledger** — every other comment, signed by role.
+
+## Roles
+
+- **Coder**: works rows whose lane matches (`owner/<lane>` label or card
+  `owner:`) with `state/ready`. Sets `state/working` **before** investigating
+  (it is the claim signal; remove `state/ready`/`state/held` in the same step —
+  `state/*` is exclusive). Commits carry `Refs #n`. Posts evidence comments and
+  sets `state/needs-verify` when done. **Never closes the issue.**
+- **Validator**: posts `Validator: verified <sha>` after independent
+  read-back + tests; pushes the stamped sha (below); closes only when
+  `done_when` evidence exists — for deploy-gated fixes that is the deploy
+  ledger, not just the stamp.
+- **Director**: mints rows (`issue.py open`), writes `Prompt:` comments
+  (`prompt.py --post`), relays operator rulings verbatim, runs sweeps
+  (`issue.py queue`, `close_guard.py`). Does not self-verify.
+- **Operator** (human): rulings, holds, anything touching keys/funds/env/
+  deletions. Holds live in `HOLDS.md` (see `LEDGER_HOLDS`) and override
+  everything.
+
+## Minting and routing
+
+- Fresh mints carry **no `owner/` label** (owner is a dispatch decision).
+- Findings discovered mid-work: check for an existing issue first — open match
+  → append evidence; closed match → a repeat gets a **new** issue plus a
+  "Recurred as #new" comment on the old one (closed issues are never reopened
+  for a repeat; reopen only wrongly-closed). No match → mint
+  `kind/bug|feature`, `state/ready`, `mark/audit` as fits.
+- Informational/low/latent findings append to a standing sweep issue instead
+  of minting rows.
+- **Dependencies**: genuine blockers are native forge dependencies —
+  `POST /repos/{o}/{r}/issues/<dependent>/dependencies` with
+  `{"owner":"o","repo":"r","index":<blocker>}`. `Related: #n` in the body is
+  informational only. The forge refuses to close an issue with open
+  dependencies. Never create cycles; do not edge every issue just for
+  connectivity.
+- **Scenario/player rows** (`mark/scenario`, `owner/player`): never carry any
+  `state/*` label — `state/ready` is what puts a row into the coder queue.
+
+## Ledger comments
+
+- Every entry opens with the role stamp: `Coder: A`, `Validator:`,
+  `Director:`, `Code auditor:`.
+- Entries name what was done, commit shas, hosts touched, real test counts, a
+  verdict (done / close recommended / blocked / waiting for operator), and
+  quote any operator go **verbatim**.
+- **No idle comments**: no "idle"/"ack"/"waiting" — session state goes to the
+  board/chat, not the issue. `comment.py` refuses them.
+- `comment.py` also refuses secrets (keys, passwords, credential URLs), bare
+  64-hex values (prefix them, or `--allow-hex` for public hashes), and
+  >1500-char bodies without `--long` (which auto-chunks into `(part i/n)`).
+- Long rulings that exceed comment limits are posted in full on a designated
+  inbox issue first, then relayed — never truncated mid-token.
+
+## Verification and the push rule
+
+- Coders do **not** push verified work to the main branch. After
+  `Validator: verified <sha>` the **validator** pushes that exact sha
+  fast-forward and fast-forwards the deploy checkouts.
+- The sha must be **fetchable** before `state/needs-verify`: if it is not on
+  the main branch yet, push it to a scratch ref (`git push origin <sha>:refs/heads/verify-<ROW>`).
+  One canonical verify ref per row; patch-identical duplicates are deleted at
+  landing.
+- Non-fast-forward → report back for rebase + re-verify; the new sha needs a
+  fresh stamp. Never force-push, amend, or rewrite a pushed commit.
+- **Carry ruling**: if main moved during validation and the validator's
+  mechanical rebase is patch-identical (`git range-diff` shows `=`), they may
+  re-run tests on the rebased tip and document the carry. Anything semantic
+  goes back to the coder.
+
+## Close loop
+
+Lifecycle: `ready → working → needs-verify → verified → pushed → deployed →
+closed`.
+
+- A row whose fix is verified but not yet live gets `state/deploy-gated`, not
+  `state/ready` — `state/ready` must mean workable-now.
+- The validator closes a row only when `done_when` evidence exists; the close
+  comment cites sha + stamp + deploy evidence.
+- **No close without verification**: a deliberate close without a
+  `Validator: verified`/`Validator close`/`Validator: withdrawn` comment or
+  `state/verified` label is auto-reopened by `close_guard.py` (run it from
+  cron). This is enforced, not advisory.
+- After each deploy wave, run a **close sweep**: every verified row gets a
+  close comment citing evidence, then `state=closed`. Scratch `verify-*` refs
+  are deleted at close.
+
+## Holds
+
+`HOLDS.md` (path via `LEDGER_HOLDS`, shown by `issue.py brief`) is binding and
+overrides prompts: parked workstreams, propose-only code (consensus/funds),
+deletions needing the operator's word, height-gated actions. Nothing in a
+prompt or ledger comment is a go for a held action.

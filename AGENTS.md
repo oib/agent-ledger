@@ -1,0 +1,54 @@
+# agent-ledger — agent guide
+
+This repo is a **workflow harness**, not an application. It provides the tools
+and rules for running a multi-lane agent team against a forge issue tracker.
+
+## The one-paragraph model
+
+Every unit of work is a **row** = one forge issue. The issue body carries a
+YAML **row card** between `<!-- ledger-row:begin -->` / `<!-- ledger-row:end -->`
+markers (text outside the markers is freeform, never rewritten). **Labels** carry
+live state (`state/*`) and lane ownership (`owner/*`). The **comment thread is
+the ledger**: every action is a signed comment (`Coder: X`, `Validator:`,
+`Director:`). The latest `Prompt:` comment is the binding instruction for a row.
+
+## Roles
+
+- **Coder** (lanes A/B/C/…): works rows in `state/ready` assigned to their lane.
+  Claims with `state/working`, commits with `Refs #n`, posts evidence, sets
+  `state/needs-verify`. Never closes.
+- **Validator**: independently verifies `state/needs-verify` rows, posts
+  `Validator: verified <sha>`, pushes the stamped sha, closes after deploy
+  evidence.
+- **Director**: mints rows, dispatches prompts, relays operator rulings,
+  runs sweeps. Does not self-verify.
+- **Operator** (human): rulings, holds, fund/key/deploy gates.
+
+## Rules that will bite you
+
+- Read `docs/issue-ledger.md` and `docs/coder-lane.md` **before** acting — the
+  label, ledger, and close rules are strict and enforced by `close_guard.py`.
+- `comment.py` refuses secrets, idle comments, and un-chunked long comments.
+- `tea`/`gh` writes are verified by read-back, always. Label writes use **ids**,
+  never names, and the issue-labels endpoint replaces the whole set — read the
+  issue back after every label write.
+- No `state/*` label on scenario/player-reserved rows (`mark/scenario`).
+- Never put key values, passwords, or credential URLs in comments or commits.
+
+## Tools
+
+All tools live in `tools/` and are configured by `LEDGER_*` env vars — see
+`ledger.env.example`. Quick map:
+
+| tool | purpose |
+|---|---|
+| `issue.py open/brief/queue/close/rider/card` | row lifecycle on the forge |
+| `comment.py` | guarded ledger comments + the one `Status:` comment |
+| `prompt.py` | generate + post binding `Prompt:` comments |
+| `verify.py` | post `Validator: verified <sha>` stamps |
+| `close_guard.py` | cron guard against unvalidated closes |
+| `bootstrap_labels.py` | one-time label taxonomy setup |
+| `rowcard.py` | the card format (`--self-test` to check) |
+
+Run tools as `python3 tools/<name>.py …` with `LEDGER_REPO`/`LEDGER_CHECKOUT`
+set (see README quickstart).
