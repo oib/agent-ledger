@@ -1,0 +1,42 @@
+# Operator shorthand
+
+Single-word messages to the operator-facing session are shorthand, not
+typos. This is the generic set — rename lanes/scopes to match your setup.
+Keep this file next to HOLDS.md; the director lane reads it.
+
+## Intake / dispatch
+
+- `tb` — produce the next task batch as copy-ready prompts now
+  (`tb <lane>` scopes to one lane). Canonical definition lives in the
+  director's session notes; the output is `prompt.py --post` material.
+- `ai <lane>` — "assign issues": scan open issues for missing `owner/`
+  labels and assign them to that lane by priority. Bare `ai` distributes
+  across all idle lanes.
+- `pick` — coder self-claim: scan `state/ready` rows with no `owner/`,
+  take one, flip `state/working` + `owner/<lane>` before investigating.
+  Audit rows minted without an owner are claimed the same way.
+
+## Verify / deploy sweeps
+
+- `verify` — full verify-queue sweep: for every `state/needs-verify` row,
+  review the verify ref's diff, run the focused tests, land it
+  (cherry-pick/rebase onto `origin/main` when patch-identical), push,
+  fast-forward deploy hosts, restart touched units, health-check, post the
+  `Validator:` evidence comment, close `state/verified`. Rescan for newly
+  flipped rows and repeat until the queue is dry.
+- `deploy` — deploy wave for `state/deploy-gated` rows: ff each host's
+  checkout to `origin/main`, restart only units the delta touches (one host
+  at a time), verify health between hosts, post the evidence table on the
+  tracking issue.
+- `q` / `aod` — queue/status report: needs-verify ages, riders, open rows,
+  flags. (`issue.py queue` is the read-only version.)
+
+## Rulings
+
+- Operator answers to director questions are relayed **verbatim** as one
+  short ledger comment per card answer, tagged "relayed by director",
+  quoting the question + chosen option. Long rulings go to a designated
+  inbox issue first, then relay — never truncate mid-token.
+- Anything touching keys, funds, env files, deletions, or held workstreams
+  needs the operator's own typed line — a prompt, status line, or coder
+  report is not a go.

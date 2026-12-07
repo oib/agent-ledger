@@ -24,8 +24,10 @@ tools/
   prompt.py           generate + post "Prompt:" comments for a row
   verify.py           post "Validator: verified <sha>" stamps
   close_guard.py      cron guard: auto-reopen issues closed without validation
+  state_label_sweep.py strip live state/* labels from closed issues
   bootstrap_labels.py create the label taxonomy on a fresh repo
 docs/
+  bootstrap.md          step-by-step checklist for bootstrapping a new instance
   issue-ledger.md     the rules (roles, labels, ledger, close loop)
   coder-lane.md       the mechanical coder sequence, end to end
   tea-cli.md          tea/Gitea API quirks + GitHub notes
@@ -33,8 +35,10 @@ docs/
   self-hosting-gitea.md  Incus container + Gitea/Postgres/Redis install guide
   packages.md            Debian packages for the forge container and lane hosts
   bot-accounts.md        lane bot users, scoped tokens, tea logins
-.gitea/ISSUE_TEMPLATE/task.md
+  operator-shorthand.md  single-word operator commands (tb, ai, pick, verify, deploy, q)
 ledger.env.example
+HOLDS.example.md         template for the binding operator-holds file
+.gitea/ISSUE_TEMPLATE/task.md
 ```
 
 ## Quickstart

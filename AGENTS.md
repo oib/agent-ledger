@@ -47,6 +47,7 @@ All tools live in `tools/` and are configured by `LEDGER_*` env vars — see
 | `prompt.py` | generate + post binding `Prompt:` comments |
 | `verify.py` | post `Validator: verified <sha>` stamps |
 | `close_guard.py` | cron guard against unvalidated closes |
+| `state_label_sweep.py` | strip live `state/*` labels from closed issues |
 | `bootstrap_labels.py` | one-time label taxonomy setup |
 | `rowcard.py` | the card format (`--self-test` to check) |
 

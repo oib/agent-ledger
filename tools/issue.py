@@ -88,7 +88,7 @@ def mint(target, title, owner, nxt, labels, milestone, dry_run):
         "done_when": "",
         "verify": "",
     }
-    names = ["state/ready"] + list(labels or [])
+    names = list(dict.fromkeys(["state/ready"] + list(labels or [])))
     if owner:
         if owner not in rowcard.OWNERS:
             sys.exit(f"owner {owner!r} not in LEDGER_OWNERS={rowcard.OWNERS}; pass --owner only for a real lane")

@@ -66,6 +66,8 @@ LABELS = [
     ("mark/rider", MARK, "named leftover from a closed row"),
     ("mark/reset", MARK, "reset-board row"),
     ("mark/scenario", MARK, "scenario play row (player-reserved: never state/*)"),
+    # flow/ — routing hints (non-exclusive); premium-model = too hard for default lanes
+    ("flow/premium-model", "#b60205", "route to a premium-tier model, not the standard lanes"),
 ]
 
 # area/ labels are project-specific — add yours here, e.g. ("area/api", "#0e8a16", "api service")
@@ -98,15 +100,17 @@ def main():
     if a.dry_run:
         for name, color, desc in wanted:
             print(f"would create {name} {color} — {desc}")
-    # read-back: tea api can exit 0 on HTTP errors, so verify the final state
-    missing = [n for n, _, _ in wanted if n not in existing_names()]
-    for n in missing:
-        print(f"WARN {n}: not present after create", file=sys.stderr)
-    print(
-        f"done: {len(wanted) - len(missing)} created, {skipped} already present"
-        + (f", {len(missing)} FAILED" if missing else "")
-        + (" (dry-run)" if a.dry_run else "")
-    )
+    else:
+        # read-back: tea api can exit 0 on HTTP errors, so verify the final state
+        missing = [n for n, _, _ in wanted if n not in existing_names()]
+        for n in missing:
+            print(f"WARN {n}: not present after create", file=sys.stderr)
+        print(
+            f"done: {len(wanted) - len(missing)} created, {skipped} already present"
+            + (f", {len(missing)} FAILED" if missing else "")
+        )
+        return
+    print(f"done: {len(wanted)} would create, {skipped} already present (dry-run)")
 
 
 if __name__ == "__main__":
