@@ -16,30 +16,53 @@ Read HOLDS first (it overrides everything), then the row card, `next_action`,
 claim/`Prompt:` comment and prior commits (`git log --grep "Refs #<issue>"`)
 before writing anything.
 
-**Claim before investigating**: set `state/working` and remove
-`state/ready`/`state/held` in the same step — a slow claim races other lanes.
+**Claim before investigating** — and ONLY through the guarded claim path
+(aitbc#4596):
 
 ```bash
-tea api /repos/$LEDGER_REPO/issues/<n>/labels -X POST -d '{"labels":[<id of state/working>]}'
-tea api /repos/$LEDGER_REPO/issues/<n>/labels/<id of state/ready> -X DELETE
-# then READ THE ISSUE BACK — label writes are not trustworthy until verified
+python3 tools/issue.py claim ROW-ID --lane X     # or #issue-number
 ```
 
-Label ids: resolve names→ids once (`tea api /repos/$LEDGER_REPO/labels` pages
-of 50) and keep the map; on Gitea the issue-labels **POST is additive** and
-**PUT replaces the whole set** (swagger: "Add a label" vs "Replace an
-issue's labels") — use additive POST + per-label DELETE and avoid PUT
-entirely: a whole-set replace silently drops any label the writer
-forgot. Always read back.
+`claim` reads the issue's current labels first and **conflict-errors
+instead of writing** when the row is owned by another lane, already in
+`state/working`, in a post-claim state (`state/needs-verify`/`verified`/
+`deploy-gated` — a claim there would group-evict the verify state, the
+aitbc#4594 stomp), or `mark/scenario`. It writes additive POST +
+per-label DELETE only (never whole-set PUT) and verifies by read-back.
+Hand-rolled curl/tea label writes for claiming are forbidden — they are
+exactly how parallel sessions stomp each other. For genuinely unusual
+transitions the tool doesn't cover, additive POST + per-label DELETE by
+hand is the fallback: on Gitea POST `/labels` is additive and PUT
+replaces the whole set, so never PUT, and always read back.
+
+## 1b. The pick scan (cooling-off rule)
+
+Scan with `python3 tools/issue.py pick-scan` (or apply the same rule in a
+hand-rolled scan): flow/needs-rework first, then priority
+hotfix/high/normal/low. **Cooling-off (aitbc#4596):** a row with no
+`owner/` label is invisible until it is
+`LEDGER_PICK_COOLING_OFF_SECONDS` old (default 1800s) — keyed off the
+issue creation timestamp on the forge, never lane-local state. This
+gives the director the first chance to dispatch and prevents the
+simultaneous first-pick race at source: freshly minted unowned rows were
+previously visible to every lane's scan at once. Rows minted or
+dispatched with an `owner/` label are visible immediately.
 
 ## 2. Work in a dedicated worktree
 
 ```bash
 cd /path/to/product-repo && git fetch origin
-git worktree add --detach /path/to/worktrees/<task-name> origin/main
-cd /path/to/worktrees/<task-name>
+git worktree add --detach /path/to/worktrees/<lane>-<session>-<task-name> origin/main
+cd /path/to/worktrees/<lane>-<session>-<task-name>
 ```
 
+- **Namespace the worktree with a per-session disambiguator** (lane +
+  session id/starting word) when parallel same-letter sessions can run
+  (aitbc#4596): one C session's cleanup removed the other C session's
+  dirty worktree mid-respin. Corollary: **never remove a worktree you did
+  not create in this session** — a dirty foreign worktree is a live
+  sibling, not garbage. Cleanup automation must match on the session's
+  own namespace prefix, never on the shared parent dir.
 - Detached HEAD on current `origin/main`; never commit in the reference clone
   or another lane's worktree.
 - Use the project's venv interpreter for commits if hooks need it.
