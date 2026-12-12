@@ -26,8 +26,11 @@ tea api /repos/$LEDGER_REPO/issues/<n>/labels/<id of state/ready> -X DELETE
 ```
 
 Label ids: resolve names→ids once (`tea api /repos/$LEDGER_REPO/labels` pages
-of 50) and keep the map; the issue-labels POST **replaces the whole set**, so
-prefer per-label DELETE + additive POST, and always read back.
+of 50) and keep the map; on Gitea the issue-labels **POST is additive** and
+**PUT replaces the whole set** (swagger: "Add a label" vs "Replace an
+issue's labels") — use additive POST + per-label DELETE and avoid PUT
+entirely: a whole-set replace silently drops any label the writer
+forgot. Always read back.
 
 ## 2. Work in a dedicated worktree
 

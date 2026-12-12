@@ -30,8 +30,9 @@ the ledger**: every action is a signed comment (`Coder: X`, `Validator:`,
   label, ledger, and close rules are strict and enforced by `close_guard.py`.
 - `comment.py` refuses secrets, idle comments, and un-chunked long comments.
 - `tea`/`gh` writes are verified by read-back, always. Label writes use **ids**,
-  never names, and the issue-labels endpoint replaces the whole set — read the
-  issue back after every label write.
+  never names. On Gitea POST `/labels` is additive and PUT replaces the whole
+  set — prefer additive POST + per-label DELETE, avoid PUT (it silently drops
+  forgotten labels), and read the issue back after every label write.
 - No `state/*` label on scenario/player-reserved rows (`mark/scenario`).
 - Never put key values, passwords, or credential URLs in comments or commits.
 
