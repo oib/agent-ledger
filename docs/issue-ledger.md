@@ -106,8 +106,11 @@ labels, and its comment thread carry everything. This file is the rule set;
   the main branch yet, push it to a scratch ref (`git push origin <sha>:refs/heads/verify-<ROW>`).
   One canonical verify ref per row; patch-identical duplicates are deleted at
   landing.
-- Non-fast-forward → report back for rebase + re-verify; the new sha needs a
-  fresh stamp. Never force-push, amend, or rewrite a pushed commit.
+- Non-fast-forward: a patch-id-identical mechanical rebase is the
+  **validator's** job (see verify-then-stack and the carry ruling below), not
+  a coder respin. Report back to the coder only when the rebase conflicts or
+  the patch-id changes — then the new sha needs a fresh stamp. Never
+  force-push, amend, or rewrite a pushed commit.
 - **Carry ruling**: if main moved during validation and the validator's
   mechanical rebase is patch-identical (`git range-diff` shows `=`), they may
   re-run tests on the rebased tip and document the carry. Anything semantic

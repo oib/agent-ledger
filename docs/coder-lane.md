@@ -97,8 +97,10 @@ When done:
 ## 6. After `Validator: verified <sha>`
 
 Coders do not push to main. The validator pushes the stamped sha
-fast-forward. If the validator reports non-ff, rebase onto `origin/main` and
-re-post for verification — the sha changes and needs a fresh stamp.
+fast-forward. A patch-id-identical mechanical rebase is the validator's own
+job — not a respin. Only a conflicting or patch-id-changing rebase comes back
+to you: then rebase onto `origin/main` and re-post for verification — the sha
+changes and needs a fresh stamp.
 
 ## 7. Live-fleet updates (when directed)
 
