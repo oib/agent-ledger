@@ -148,6 +148,136 @@ def cmd_close(a):
     sys.exit(0 if ok else 1)
 
 
+# --- LEDGER-CLAIM-RACE-1 (aitbc#4596) -------------------------------------
+# Claim decision logic is pure so the staged tests can drive it without a
+# forge: decide_claim(labels, lane) -> (ok, reason). Writes are additive
+# POST + per-label DELETE only — never a whole-set replace.
+
+POST_CLAIM_STATES = ("state/needs-verify", "state/verified", "state/deploy-gated")
+
+
+def decide_claim(labels, lane):
+    """Pure claim verdict. Returns (ok, reason, plan) where plan lists the
+    writes as ('add'|'drop', name). Refuses when the row is owned by another
+    lane, already being worked, in a post-claim state, or player/operator
+    reserved in a way the intake rule does not cover."""
+    owners = sorted(l for l in labels if l.startswith("owner/"))
+    states = sorted(l for l in labels if l.startswith("state/"))
+    mine = f"owner/{lane}"
+    if "mark/scenario" in labels:
+        return False, "mark/scenario rows are player-reserved and never pickable", []
+    for st in POST_CLAIM_STATES:
+        if st in states:
+            return False, f"row is in post-claim state {st} — a claim write would evict it (stomp)", []
+    plan = []
+    foreign_owners = [o for o in owners if o != mine]
+    if "state/working" in states:
+        if mine in owners and not foreign_owners:
+            return True, "already claimed by this lane (idempotent)", []
+        who = ",".join(foreign_owners) or "no owner/ label"
+        return False, f"state/working already present ({who}) — claimed elsewhere", []
+    blocking = [o for o in foreign_owners if o != "owner/player"]
+    if blocking:
+        return False, f"owned by {','.join(blocking)} — not this lane's row", []
+    if not owners or "owner/player" in owners:
+        plan.append(("add", mine))
+        if "owner/player" in owners:
+            plan.append(("drop", "owner/player"))
+    plan.append(("add", "state/working"))
+    for st in states:
+        if st != "state/working":
+            plan.append(("drop", st))
+    return True, "claimable", plan
+
+
+def cmd_claim(a):
+    iss = find_issue(a.target)
+    n = iss["number"]
+    labels = [l["name"] for l in iss.get("labels") or []]
+    ok, reason, plan = decide_claim(labels, a.lane)
+    if not ok:
+        sys.exit(f"#{n}: claim REFUSED — {reason}")
+    if not plan:
+        print(f"#{n}: {reason}")
+        return
+    if a.dry_run:
+        print(f"[dry-run] #{n}: {reason}; writes: {plan}")
+        return
+    adds = [name for op, name in plan if op == "add"]
+    drops = [name for op, name in plan if op == "drop"]
+    if adds:
+        ledger_config.add_labels(n, adds)
+    if drops:
+        ledger_config.drop_labels(n, drops)
+    back = tea(f"/issues/{n}")
+    got = [l["name"] for l in back.get("labels") or []]
+    missing = [x for x in adds if x not in got]
+    remaining = [x for x in drops if x in got]
+    if missing or remaining:
+        sys.exit(f"#{n}: claim write NOT clean on read-back — missing {missing}, still present {remaining}; labels now {got}")
+    print(f"#{n}: claimed for owner/{a.lane} — labels {sorted(got)}")
+
+
+def _parse_created(issue):
+    ts = issue.get("created_at", "")
+    try:
+        return datetime.datetime.fromisoformat(ts.replace("Z", "+00:00"))
+    except ValueError:
+        return datetime.datetime.now(datetime.UTC)
+
+
+def pick_scan_rows(queues, now=None, cooling_off_s=1800):
+    """Order + filter the pick scan. `queues` is a list of (label, issues)
+    for flow/needs-rework, state/ready, state/pin-gap. Cooling-off (Fix B):
+    unowned rows younger than cooling_off_s since the forge creation
+    timestamp are invisible — the director gets the first chance to dispatch
+    and simultaneous first-picks are prevented at source."""
+    now = now or datetime.datetime.now(datetime.UTC)
+    rows = []
+    seen = set()
+    for label, issues in queues:
+        for i in issues:
+            if i["number"] in seen:
+                continue
+            seen.add(i["number"])
+            names = [l["name"] for l in i.get("labels") or []]
+            if "mark/scenario" in names:
+                continue
+            owners = [x for x in names if x.startswith("owner/")]
+            age = (now - _parse_created(i)).total_seconds()
+            if not owners and age < cooling_off_s:
+                continue
+            pri = next((x.split("/", 1)[1] for x in names if x.startswith("priority/")), "normal")
+            rows.append({
+                "number": i["number"],
+                "title": i.get("title", ""),
+                "rework": label == "flow/needs-rework",
+                "priority": pri,
+                "owners": owners,
+                "age_s": age,
+            })
+    rank_pri = {"hotfix": 0, "high": 1, "normal": 2, "low": 3}
+    rows.sort(key=lambda r: (not r["rework"], rank_pri.get(r["priority"], 2), r["number"]))
+    return rows
+
+
+def cmd_pick_scan(a):
+    cooling = float(os.environ.get("LEDGER_PICK_COOLING_OFF_SECONDS", "1800"))
+    queues = [
+        ("flow/needs-rework", tea("/issues?state=open&labels=flow/needs-rework&type=issues&limit=50")),
+        ("state/ready", tea("/issues?state=open&labels=state/ready&type=issues&limit=50")),
+        ("state/pin-gap", tea("/issues?state=open&labels=state/pin-gap&type=issues&limit=50")),
+    ]
+    rows = pick_scan_rows(queues, cooling_off_s=cooling)
+    if not rows:
+        print("pick scan: queue empty (or all fresh rows still cooling off)")
+        return
+    for r in rows:
+        tag = "REWORK" if r["rework"] else r["priority"]
+        owner = ",".join(r["owners"]) or "unowned"
+        print(f"#{r['number']} [{tag}] {owner} — {r['title'][:90]}")
+
+
 def _age(ts):
     d = datetime.datetime.now(datetime.UTC) - datetime.datetime.fromisoformat(ts)
     h = d.total_seconds() / 3600
@@ -306,6 +436,15 @@ if __name__ == "__main__":
     k = sub.add_parser("card")
     k.add_argument("target")
     k.set_defaults(fn=cmd_card)
+
+    cl = sub.add_parser("claim", help="guarded row claim: read-before-write, conflict-errors instead of stomping")
+    cl.add_argument("target")
+    cl.add_argument("--lane", required=True, help="claiming lane letter, e.g. A")
+    cl.add_argument("--dry-run", action="store_true")
+    cl.set_defaults(fn=cmd_claim)
+
+    ps = sub.add_parser("pick-scan", help="ordered pick queue with cooling-off for fresh unowned rows")
+    ps.set_defaults(fn=cmd_pick_scan)
 
     a = p.parse_args()
     a.fn(a)

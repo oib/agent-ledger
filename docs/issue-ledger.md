@@ -22,7 +22,12 @@ labels, and its comment thread carry everything. This file is the rule set;
     at dispatch (`owner/<lane>` + `state/ready`), or a coder **self-claims**
     an unowned `state/ready` row — the `pick` flow: scan the queue, take one,
     and flip `state/working` + `owner/<lane>` in the same step before any
-    investigation. `owner/player` is reserved for player/scenario rows;
+    investigation — but only rows that are actually pickable: **cooling-off
+    (aitbc#4596)** — an unowned row is invisible to pick scans until
+    `LEDGER_PICK_COOLING_OFF_SECONDS` (default 1800) has passed since its
+    forge creation timestamp, so a freshly minted row is director-dispatched
+    or aged before any lane can first-pick it. `tools/issue.py pick-scan`
+    implements the scan; hand-rolled scans must apply the same rule. `owner/player` is reserved for player/scenario rows;
     audit rows claimed by a coder flip to `owner/<lane>` themselves.
   - `priority/`, `kind/`, `type/`, `env/` — per taxonomy (see
     `tools/bootstrap_labels.py`). `kind/security` and `mark/*` may combine.
@@ -34,10 +39,13 @@ labels, and its comment thread carry everything. This file is the rule set;
 ## Roles
 
 - **Coder**: works rows whose lane matches (`owner/<lane>` label or card
-  `owner:`) with `state/ready`. Sets `state/working` **before** investigating
-  (it is the claim signal; remove `state/ready`/`state/held` in the same step —
-  `state/*` is exclusive). Commits carry `Refs #n`. Posts evidence comments and
-  sets `state/needs-verify` when done. **Never closes the issue.**
+  `owner:`) with `state/ready`. Claims **before** investigating and only via
+  `tools/issue.py claim` (aitbc#4596): the guarded claim reads current labels
+  first and conflict-errors instead of writing when the row is foreign-owned,
+  already `state/working`, in a post-claim state, or `mark/scenario` — a
+  hand-rolled whole-set write is how parallel sessions stomp each other's
+  claims and post-verify labels. Commits carry `Refs #n`. Posts evidence
+  comments and sets `state/needs-verify` when done. **Never closes the issue.**
 - **Validator**: posts `Validator: verified <sha>` after independent
   read-back + tests; pushes the stamped sha (below); closes only when
   `done_when` evidence exists — for deploy-gated fixes that is the deploy
