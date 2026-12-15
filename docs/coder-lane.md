@@ -5,6 +5,11 @@ How a coder row actually runs end to end. The rules live in
 `LEDGER_REPO`/`LEDGER_CHECKOUT` are set and you run from the `tools/` dir's
 parent (or use full paths).
 
+**Lane reasoning tiers** (operator rule 2026-12-15): rows are minted with
+`owner/<lane>` chosen by the effort to solve them — **A = base reasoning**,
+**B = one level above A**, **C = one level above B**. A lane works the rows
+routed to it; self-claim (`pick`) is only for rows minted without an owner.
+
 ## 1. Pick up the row
 
 ```bash
