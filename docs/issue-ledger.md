@@ -17,17 +17,23 @@ labels, and its comment thread carry everything. This file is the rule set;
     `verified`, `deploy-gated`, `pin-gap`. `needs-verify` is the validator
     queue marker.
   - `owner/` (exclusive): lane assignment (`owner/A` … `owner/operator`,
-    `owner/player`). Never set **at minting** — a fresh row carries no
-    `owner/` label. Ownership is established two ways: the director assigns
-    at dispatch (`owner/<lane>` + `state/ready`), or a coder **self-claims**
-    an unowned `state/ready` row — the `pick` flow: scan the queue, take one,
-    and flip `state/working` + `owner/<lane>` in the same step before any
-    investigation — but only rows that are actually pickable: **cooling-off
-    (aitbc#4596)** — an unowned row is invisible to pick scans until
+    `owner/player`). Set **at minting** — the minter assigns the lane by
+    effort tier (operator rule 2026-12-15, see "Minting and routing"):
+    routine/mechanical work → `owner/A` (base reasoning), moderate
+    cross-component work → `owner/B`, deep consensus/security-critical/
+    design work → `owner/C`. The only other way ownership is established is
+    a coder **self-claim** of an unowned `state/ready` row — the `pick`
+    flow: scan the queue, take one, and flip `state/working` +
+    `owner/<lane>` in the same step before any investigation — but only
+    rows that are actually pickable: **cooling-off (aitbc#4596)** — an
+    unowned row is invisible to pick scans until
     `LEDGER_PICK_COOLING_OFF_SECONDS` (default 1800) has passed since its
-    forge creation timestamp, so a freshly minted row is director-dispatched
-    or aged before any lane can first-pick it. `tools/issue.py pick-scan`
-    implements the scan; hand-rolled scans must apply the same rule. `owner/player` is reserved for player/scenario rows;
+    forge creation timestamp, so a freshly minted *unowned* row is
+    director-dispatched or aged before any lane can first-pick it.
+    Owner-assigned mints skip cooling-off entirely — the `owner/` label
+    makes them visible to their lane immediately. `tools/issue.py
+    pick-scan` implements the scan; hand-rolled scans must apply the same
+    rule. `owner/player` is reserved for player/scenario rows;
     audit rows claimed by a coder flip to `owner/<lane>` themselves.
   - `priority/`, `kind/`, `type/`, `env/` — per taxonomy (see
     `tools/bootstrap_labels.py`). `kind/security` and `mark/*` may combine.
@@ -59,7 +65,17 @@ labels, and its comment thread carry everything. This file is the rule set;
 
 ## Minting and routing
 
-- Fresh mints carry **no `owner/` label** (owner is a dispatch decision).
+- Fresh mints carry `owner/<lane>` assigned by the minter (operator rule
+  2026-12-15): the lane is auto-decided by **the effort required to solve
+  the row**, mapped onto per-lane reasoning tiers — **A = base reasoning**
+  (routine fixes, mechanical work, docs, scripted ops), **B = one level
+  above A** (multi-component changes, moderate debugging, cross-repo work),
+  **C = one level above B** (consensus-adjacent, security-critical design,
+  subtle distributed-systems reasoning). Pass it via `issue.py open
+  --owner <lane>`; the card's `owner:` field and the `owner/<lane>` label
+  are written together. `flow/premium-model` remains the override for work
+  beyond the top tier. Rows minted without `--owner` stay unowned and keep
+  the pick-scan cooling-off rule.
 - Findings discovered mid-work: check for an existing issue first — open match
   → append evidence; closed match → a repeat gets a **new** issue plus a
   "Recurred as #new" comment on the old one (closed issues are never reopened
