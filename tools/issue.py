@@ -228,10 +228,12 @@ def _parse_created(issue):
 
 def pick_scan_rows(queues, now=None, cooling_off_s=1800):
     """Order + filter the pick scan. `queues` is a list of (label, issues)
-    for flow/needs-rework, state/ready, state/pin-gap. Cooling-off (Fix B):
-    unowned rows younger than cooling_off_s since the forge creation
-    timestamp are invisible — the director gets the first chance to dispatch
-    and simultaneous first-picks are prevented at source."""
+    for flow/needs-rework, state/ready, state/pin-gap. Operator rule
+    2026-12-16 (supersedes the aitbc#4596 cooling-off): unowned rows are
+    NEVER pick-scan claimable — assignment is the director's call by
+    reasoning tier; unowned rows surface separately as awaiting-dispatch.
+    The cooling_off_s parameter is retained for signature compatibility
+    and ignored."""
     now = now or datetime.datetime.now(datetime.UTC)
     rows = []
     seen = set()
@@ -245,8 +247,8 @@ def pick_scan_rows(queues, now=None, cooling_off_s=1800):
                 continue
             owners = [x for x in names if x.startswith("owner/")]
             age = (now - _parse_created(i)).total_seconds()
-            if not owners and age < cooling_off_s:
-                continue
+            if not owners:
+                continue  # director-assigns; never lane free game (2026-12-16)
             pri = next((x.split("/", 1)[1] for x in names if x.startswith("priority/")), "normal")
             rows.append({
                 "number": i["number"],
@@ -270,7 +272,7 @@ def cmd_pick_scan(a):
     ]
     rows = pick_scan_rows(queues, cooling_off_s=cooling)
     if not rows:
-        print("pick scan: queue empty (or all fresh rows still cooling off)")
+        print("pick scan: queue empty")
         return
     for r in rows:
         tag = "REWORK" if r["rework"] else r["priority"]

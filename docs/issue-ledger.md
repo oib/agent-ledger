@@ -74,8 +74,12 @@ labels, and its comment thread carry everything. This file is the rule set;
   subtle distributed-systems reasoning). Pass it via `issue.py open
   --owner <lane>`; the card's `owner:` field and the `owner/<lane>` label
   are written together. `flow/premium-model` remains the override for work
-  beyond the top tier. Rows minted without `--owner` stay unowned and keep
-  the pick-scan cooling-off rule.
+  beyond the top tier. There is **no pick-scan cooling-off** (operator rule
+  2026-12-16): assignment is the director's call, made at mint time or on
+  the first scan after — a row carrying `owner/<lane>` is claimable by that
+  lane immediately. Rows minted without `--owner` are not pick-scan free
+  game; they wait for the director to assign a lane by the same tier
+  mapping.
 - Findings discovered mid-work: check for an existing issue first — open match
   → append evidence; closed match → a repeat gets a **new** issue plus a
   "Recurred as #new" comment on the old one (closed issues are never reopened
