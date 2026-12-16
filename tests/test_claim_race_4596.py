@@ -74,7 +74,7 @@ def test_idempotent_own_working_row():
     assert ok and not plan and "idempotent" in reason
 
 
-# --- pick_scan_rows: cooling-off ------------------------------------------
+# --- pick_scan_rows: director-assignment rule (2026-12-16, supersedes cooling-off) ---
 
 def _issue(n, created, *label_names):
     return {
@@ -91,22 +91,24 @@ def test_fresh_unowned_row_invisible_first_cycle():
     assert rows == []
 
 
-def test_unowned_row_visible_after_cooling_off():
-    old = _issue(100, NOW - datetime.timedelta(minutes=45), "state/ready", "priority/high")
+def test_unowned_row_never_visible_regardless_of_age():
+    """2026-12-16 rule: unowned rows are not pick-scan free game at any age —
+    they wait for the director to assign a lane by reasoning tier."""
+    old = _issue(100, NOW - datetime.timedelta(days=30), "state/ready", "priority/high")
     rows = issue.pick_scan_rows([("state/ready", [old])], now=NOW, cooling_off_s=1800)
-    assert [r["number"] for r in rows] == [100]
+    assert rows == []
 
 
 def test_dispatched_fresh_row_visible_immediately():
-    """director-dispatched rows carry owner/ — cooling-off must not hide them"""
+    """director-dispatched rows carry owner/ — visible to their lane immediately"""
     fresh = _issue(100, NOW - datetime.timedelta(minutes=2), "state/ready", "owner/A")
     rows = issue.pick_scan_rows([("state/ready", [fresh])], now=NOW, cooling_off_s=1800)
     assert [r["number"] for r in rows] == [100]
 
 
 def test_rework_outranks_high_priority():
-    high = _issue(100, NOW - datetime.timedelta(hours=2), "state/ready", "priority/high")
-    rework = _issue(101, NOW - datetime.timedelta(hours=2), "flow/needs-rework", "priority/normal")
+    high = _issue(100, NOW - datetime.timedelta(hours=2), "state/ready", "priority/high", "owner/A")
+    rework = _issue(101, NOW - datetime.timedelta(hours=2), "flow/needs-rework", "priority/normal", "owner/A")
     rows = issue.pick_scan_rows(
         [("state/ready", [high]), ("flow/needs-rework", [rework])], now=NOW, cooling_off_s=1800
     )

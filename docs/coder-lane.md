@@ -40,18 +40,20 @@ transitions the tool doesn't cover, additive POST + per-label DELETE by
 hand is the fallback: on Gitea POST `/labels` is additive and PUT
 replaces the whole set, so never PUT, and always read back.
 
-## 1b. The pick scan (cooling-off rule)
+## 1b. The pick scan
 
-Scan with `python3 tools/issue.py pick-scan` (or apply the same rule in a
-hand-rolled scan): flow/needs-rework first, then priority
-hotfix/high/normal/low. **Cooling-off (aitbc#4596):** a row with no
-`owner/` label is invisible until it is
-`LEDGER_PICK_COOLING_OFF_SECONDS` old (default 1800s) — keyed off the
-issue creation timestamp on the forge, never lane-local state. This
-gives the director the first chance to dispatch and prevents the
-simultaneous first-pick race at source: freshly minted unowned rows were
-previously visible to every lane's scan at once. Rows minted or
-dispatched with an `owner/` label are visible immediately.
+Scan with `python3 tools/issue.py pick-scan` (or apply the same ordering
+in a hand-rolled scan): flow/needs-rework first, then priority
+hotfix/high/normal/low. **Assignment is the director's call (operator rule
+2026-12-16, superseding the aitbc#4596 cooling-off):** every minted row
+carries `owner/<lane>` assigned by the needed reasoning tier — **A = base**
+(routine fixes, mechanical work, docs, scripted ops), **B = one up**
+(multi-component changes, moderate debugging, cross-repo work), **C = top**
+(consensus-adjacent, security-critical design, subtle distributed-systems
+reasoning). An owned row is visible to its lane immediately — there is no
+cooling-off. A row with no `owner/` label is **not** pick-scan free game:
+it waits for the director to assign a lane by the same tier mapping; lanes
+that spot an unowned row flag it for dispatch rather than claiming it.
 
 ## 2. Work in a dedicated worktree
 
