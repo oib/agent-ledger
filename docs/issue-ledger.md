@@ -118,6 +118,16 @@ labels, and its comment thread carry everything. This file is the rule set;
 
 ## Verification and the push rule
 
+- **The push gate is absolute, every repo** (operator ruling 2026-12-17):
+  coders never push to `main` before `Validator: verified <sha>` — in the
+  product repo, the sandbox repo, the ops repo, everywhere the ledger
+  harness applies. No exemptions for docs-only rows, provisioning scripts,
+  or "obviously correct" content: the gate exists for the cases that are
+  wrong in ways the author cannot see, and those are invisible in advance.
+  A push found on main before verification is verified post-hoc and the
+  violation is recorded on the row; repeat violations are a director
+  escalation, not a lane style.
+
 - Coders do **not** push verified work to the main branch. After
   `Validator: verified <sha>` the **validator** pushes that exact sha
   fast-forward and fast-forwards the deploy checkouts.
