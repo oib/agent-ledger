@@ -161,6 +161,38 @@ closed`.
   close comment citing evidence, then `state=closed`. Scratch `verify-*` refs
   are deleted at close.
 
+## Scenario close doctrine (strict legs rule, operator 2026-12-16)
+
+Scenario rows (`mark/scenario`) close under a strict standard:
+
+- **Enumerate the playbook legs.** A scenario closes only when **every leg
+  played 100% successfully** against the documented text — not most legs,
+  not the important legs. A leg never played is a leg not passed.
+- **Close-with-tracking is dead.** Never close a scenario with follow-up
+  rows substituting for unplayed or failed legs. Follow-up rows track the
+  *fix*; the scenario stays open until the legs are replayed green.
+- **Doc fixes land first.** When a leg fails because the playbook is wrong,
+  the correction row lands and is verified, then the leg is **replayed
+  against the corrected text** — a leg played against wrong text is void
+  evidence even where the intent was clear.
+- **Evidence lives on the thread.** Every leg's pass evidence is a player
+  comment quoting the command output/exit code as documented. The validator
+  re-checks the evidence against the playbook before closing; evidence that
+  only asserts without quoting does not count.
+- **Documented refusals are a pass class.** A leg whose documented expected
+  outcome is a refusal/error pass when the refusal occurs exactly as
+  documented — but the evidence must show the documented error, not just
+  any failure.
+- **Conditional expectations** (e.g. "empty on a fresh node") are checked
+  against the actual precondition state, and the evidence must establish
+  the precondition held.
+- **Time-locked legs wait.** A leg gated on a timelock or calendar event
+  stays unplayed until the window opens; the scenario stays open with it.
+  Descoping a time-locked leg is an operator ruling, never a lane/validator
+  call.
+- Rows the validator finds short of the standard get a focused re-run spec
+  naming exactly which legs are void and why — not a blanket replay demand.
+
 ## Holds
 
 `HOLDS.md` (path via `LEDGER_HOLDS`, shown by `issue.py brief`) is binding and

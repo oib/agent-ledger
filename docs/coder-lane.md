@@ -132,6 +132,23 @@ job — not a respin. Only a conflicting or patch-id-changing rebase comes back
 to you: then rebase onto `origin/main` and re-post for verification — the sha
 changes and needs a fresh stamp.
 
+## 6a. Two traps that have bitten repeatedly
+
+- **Generated artifacts do not compose under textual rebase.** When a repo
+  carries generated files (docs meshes, generated MCP/tool modules, lockfiles)
+  and your branch crosses another commit that regenerated them, the textual
+  merge of two correct regenerations is not the correct regeneration of the
+  combined tree. **After any rebase crossing a generation-touching commit,
+  re-run the generator before pushing** — even when the rebase applied
+  cleanly. Verify hooks will catch it, but only after you pushed.
+- **`git commit --amend` after a failed hook folds work into the wrong
+  commit.** When a pre-commit hook fails, the commit never happened — but the
+  staging remains. A follow-up `git commit --amend` then rewrites the
+  *previous* commit, silently folding your staged work into it. After a hook
+  failure: fix, re-stage, and take a fresh `git commit` — never `--amend`
+  unless you have first confirmed with `git log -1 --stat` exactly which
+  commit you are rewriting. Hit twice in one afternoon across two lanes.
+
 ## 7. Live-fleet updates (when directed)
 
 Serial, one host at a time, read dirty state first:
