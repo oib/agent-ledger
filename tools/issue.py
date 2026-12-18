@@ -47,16 +47,20 @@ def _holds_path():
     return None
 
 
-def _open_issues(pages=20):
-    """All open issues, paginated (cap pages*50)."""
+def _issues(state="open", pages=20):
+    """All issues in a state, paginated (cap pages*50)."""
     out = []
     for page in range(1, pages + 1):
-        batch = tea(f"/issues?state=open&type=issues&limit=50&page={page}")
+        batch = tea(f"/issues?state={state}&type=issues&limit=50&page={page}")
         out += batch
         if len(batch) < 50:
             break
         time.sleep(0.4)  # stay under typical nginx per-IP rate limits
     return out
+
+
+def _open_issues(pages=20):
+    return _issues("open", pages)
 
 
 def find_issue(target):
@@ -85,7 +89,12 @@ STOPWORDS = frozenset(
 
 
 def keywords(text, cap=4):
-    """Distinctive tokens from a title: row-id fragments and long words, stopword-free."""
+    """Distinctive tokens from a title: row-id fragments and long words, stopword-free.
+
+    Candidates are ranked longest-first — longer tokens are rarer and carry
+    more signal than short common words ("finish", "order"), which is the
+    ranking the docstring always claimed but the first-cap implementation
+    did not deliver."""
     toks = re.findall(r"[A-Za-z][A-Za-z0-9]{3,}", text)
     out = []
     for t in toks:
@@ -99,35 +108,85 @@ def keywords(text, cap=4):
         if t not in seen:
             seen.add(t)
             res.append(t)
+    res.sort(key=lambda t: -len(t))  # stable: equal lengths keep text order
     return res[:cap]
 
 
-def search_related(text, exclude=None, per_kw=6):
+# Standing auto-regenerated rows whose bodies mention every topic on the
+# board — they match nearly every keyword query and would top every result
+# set. #4834 BOARD-DIGEST is the known instance; match on the title prefix
+# or the body marker so a renamed digest still excludes.
+DIGEST_TITLE_PREFIXES = ("BOARD-DIGEST",)
+DIGEST_BODY_MARKERS = ("board-digest:",)
+
+
+def _is_digest_row(issue):
+    title = (issue.get("title") or "").upper()
+    if any(title.startswith(p) for p in DIGEST_TITLE_PREFIXES):
+        return True
+    body_head = (issue.get("body") or "")[:300]
+    return any(m in body_head for m in DIGEST_BODY_MARKERS)
+
+
+def search_related(text, exclude=None, per_kw=6, cache=None, pace=0.0):
     """Search open+closed issues related to TEXT; returns ranked list of dicts.
 
-    Queries the forge per distinctive keyword (state=all) and ranks hits by how
-    many distinct keywords match each issue's title+body snippet. Closed rows
-    count equal — recurrences are the point of the net."""
+    Queries the forge per distinctive keyword (state=all) and ranks hits by
+    match strength: title matches weigh 3x body-snippet matches, and a hit
+    must show a title match or at least two distinct keyword hits — one
+    body-only keyword is noise (the v1 weak-hit class). Digest-class rows
+    are excluded outright. Closed rows count equal — recurrences are the
+    point of the net. ``cache`` (optional dict) memoizes keyword -> forge
+    batch so batch callers (netscan) don't re-query shared keywords; failed
+    queries are not cached. ``pace`` sleeps after each uncached query for
+    rate-limit-sensitive batch runs."""
     kws = keywords(text)
     if not kws:
         return []
     hits = {}
     for kw in kws:
-        try:
-            batch = tea(f"/issues?state=all&type=issues&q={kw}&limit={per_kw}")
-        except SystemExit:
-            continue
+        if cache is not None and kw in cache:
+            batch = cache[kw]
+        else:
+            try:
+                batch = tea(f"/issues?state=all&type=issues&q={kw}&limit={per_kw}")
+            except SystemExit:
+                batch = []
+            else:
+                if cache is not None:
+                    cache[kw] = batch
+            if pace:
+                time.sleep(pace)
         for i in batch or []:
             n = i.get("number")
-            if not n or (exclude and n in exclude):
+            if not n or (exclude and n in exclude) or _is_digest_row(i):
                 continue
-            hay = (i.get("title", "") + " " + (i.get("body") or "")[:600]).lower()
-            hits.setdefault(n, {"issue": i, "kws": set()})
+            title_l = (i.get("title") or "").lower()
+            body_l = (i.get("body") or "")[:600].lower()
+            entry = hits.setdefault(n, {"issue": i, "title_kws": set(), "body_kws": set()})
             # count only keywords actually present in this issue (the forge q may be fuzzy)
-            hits[n]["kws"] |= {k for k in kws if k in hay}
-    ranked = sorted(hits.values(), key=lambda h: (-len(h["kws"]), h["issue"]["number"]))
-    return [{"number": h["issue"]["number"], "state": h["issue"].get("state"),
-             "title": h["issue"].get("title", "")[:90], "kw": sorted(h["kws"])} for h in ranked]
+            entry["title_kws"] |= {k for k in kws if k in title_l}
+            entry["body_kws"] |= {k for k in kws if k in body_l}
+    scored = []
+    for h in hits.values():
+        allk = h["title_kws"] | h["body_kws"]
+        if not allk:
+            continue
+        if not h["title_kws"] and len(allk) < 2:
+            continue
+        body_only = allk - h["title_kws"]
+        score = 3 * len(h["title_kws"]) + len(body_only)
+        scored.append((score, len(allk), h))
+    scored.sort(key=lambda x: (-x[0], -x[1], x[2]["issue"]["number"]))
+    return [
+        {
+            "number": h["issue"]["number"],
+            "state": h["issue"].get("state"),
+            "title": h["issue"].get("title", "")[:90],
+            "kw": sorted(h["title_kws"] | h["body_kws"]),
+        }
+        for _s, _c, h in scored
+    ]
 
 
 def mint(target, title, owner, nxt, labels, milestone, dry_run, related=True):
@@ -198,39 +257,61 @@ def cmd_netscan(a):
 
     Default dry-run: prints what would change. --apply writes. The section is
     idempotent: an existing auto-generated block is replaced, never duplicated.
-    Self-references are excluded."""
-    issues = _open_issues() if a.state == "open" else tea(f"/issues?state=all&type=issues&limit=50&page=1")
-    changed = 0
-    for i in issues:
+    Self-references and digest-class rows are excluded from results; rows with
+    no qualifying hits are skipped untouched. --prune additionally strips the
+    auto-section from rows that no longer produce hits (review the dry-run
+    first). A shared keyword cache plus --pace keeps the state=all backfill
+    under the forge rate limit; --offset/--limit/--pages allow manual
+    batching of long runs."""
+    issues = _issues(a.state, a.pages)
+    if a.offset:
+        issues = issues[a.offset:]
+    if a.limit is not None:
+        issues = issues[: a.limit]
+    total = len(issues)
+    cache = {}
+    changed = pruned = 0
+    pat = re.compile(r"## Related rows \(auto-searched at mint\)\n(?:- #\d+ \(\w+\)[^\n]*\n)+\n?")
+    marker = "Evidence lives on this issue"
+    for idx, i in enumerate(issues, 1):
         n = i["number"]
         body = i.get("body") or ""
-        hits = search_related(i.get("title", ""), exclude={n})
+        hits = search_related(i.get("title", ""), exclude={n}, cache=cache, pace=0.4)
+        has_section = bool(pat.search(body))
         if not hits:
-            continue
-        lines = ["## Related rows (auto-searched at mint)"]
-        for h in hits[:6]:
-            lines.append(f"- #{h['number']} ({h['state']}) {h['title']}")
-        section = "\n".join(lines) + "\n"
-        import re as _re
-        pat = _re.compile(r"## Related rows \(auto-searched at mint\)\n(?:- #\d+ \(\w+\)[^\n]*\n)+\n?")
-        if pat.search(body):
-            new = pat.sub(section, body)
+            # skip empty results; --prune is the deliberate strip pass
+            if not (a.prune and has_section):
+                continue
+            new = re.sub(r"\n{3,}", "\n\n", pat.sub("", body))
             if new == body:
                 continue
-            action = "refresh"
+            print(f"#{n} prune: (no hits)")
+            pruned += 1
         else:
-            # insert after the Problem paragraph or prepend before Evidence line
-            marker = "Evidence lives on this issue"
-            if marker in body:
+            lines = ["## Related rows (auto-searched at mint)"]
+            for h in hits[:6]:
+                lines.append(f"- #{h['number']} ({h['state']}) {h['title']}")
+            section = "\n".join(lines) + "\n"
+            if has_section:
+                new = pat.sub(section, body)
+                if new == body:
+                    continue
+                action = "refresh"
+            elif marker in body:
                 new = body.replace(marker, section + "\n" + marker, 1)
+                action = "insert"
             else:
                 new = body.rstrip() + "\n\n" + section
-            action = "insert"
-        print(f"#{n} {action}: " + ", ".join(f"#{h['number']}" for h in hits[:6]))
-        changed += 1
+                action = "insert"
+            print(f"#{n} {action}: " + ", ".join(f"#{h['number']}" for h in hits[:6]))
+            changed += 1
         if a.apply:
             tea(f"/issues/{n}", "PATCH", {"body": new})
-    print(f"{changed} rows {'updated' if a.apply else 'would update'}")
+            time.sleep(0.4)
+        if idx % 100 == 0:
+            print(f"… scanned {idx}/{total} ({changed} sections, {pruned} pruned)", file=sys.stderr)
+    verb = "updated" if a.apply else "would update"
+    print(f"{changed + pruned} rows {verb} ({changed} sections, {pruned} pruned)")
 
 
 
@@ -519,6 +600,12 @@ if __name__ == "__main__":
     ns = sub.add_parser("netscan")
     ns.add_argument("--apply", action="store_true")
     ns.add_argument("--state", default="open", choices=["open", "all"])
+    ns.add_argument("--prune", action="store_true",
+                    help="also strip the auto-section from rows that no longer produce hits")
+    ns.add_argument("--offset", type=int, default=0, help="skip the first N issues (batching)")
+    ns.add_argument("--limit", type=int, default=None, help="scan at most N issues (batching)")
+    ns.add_argument("--pages", type=int, default=120,
+                    help="max list pages to fetch (50 rows/page; 120 covers ~6000 issues)")
     ns.set_defaults(fn=cmd_netscan)
     r2 = sub.add_parser("related")
     r2.add_argument("text")

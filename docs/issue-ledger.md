@@ -101,6 +101,42 @@ labels, and its comment thread carry everything. This file is the rule set;
   them to a stronger model or holds them — a standard lane that picks one
   up must stop and escalate rather than attempt it.
 
+## The issue net (related-row search)
+
+Cross-references are automatic — the net, not the minter's memory, links
+related rows. Three surfaces, all in `tools/issue.py`:
+
+- **At mint** — `issue.py open` runs `search_related` over the new row's
+  title and embeds the hits as a `## Related rows (auto-searched at mint)`
+  section in the issue body (between the Problem paragraph and the
+  "Evidence lives on this issue" marker), and prints them on open.
+- **Ad-hoc** — `issue.py related TEXT` prints the same ranked hits for any
+  text without minting.
+- **Backfill/refresh** — `issue.py netscan [--state open|all] [--apply]
+  [--prune] [--offset N] [--limit N] [--pages N]` rewrites or inserts the
+  section on existing issues. Dry-run by default; the section is
+  idempotent (an existing auto-block is replaced, never duplicated).
+  `--state all` covers closed rows too — recurrences are the point —
+  and is the long batch run (~4800 rows; the tool paginates, caches
+  keyword→result lookups across the run, and paces forge calls under the
+  rate limit). `--offset`/`--limit`/`--pages` allow manual batching.
+  Rows with no qualifying hits are skipped untouched; `--prune` is the
+  deliberate pass that strips the section from rows which no longer
+  produce hits — review its dry-run before applying.
+
+Ranking rules (`search_related`): up to 4 distinctive keywords are pulled
+from the text (longest-first — longer tokens are rarer; stopwords and
+pure digits dropped). Each keyword queries `state=all` issues; a hit must
+contain the keyword in its title or body snippet to count. Title matches
+weigh 3× body-snippet matches, and a hit qualifies only with a title match
+or at least two distinct keyword hits — a lone body-only keyword is noise
+and is dropped. Digest-class rows (`BOARD-DIGEST` and kin — standing
+auto-regenerated pages whose bodies mention every topic) are excluded
+from results entirely, as are self-references. Hits rank by weighted
+score, then keyword count, then issue number; the section keeps the top
+6. When judging whether a link helps a coder: title-level topical overlap
+is signal; a shared generic word in a body snippet is not.
+
 ## Ledger comments
 
 - Every entry opens with the role stamp: `Coder: A`, `Validator:`,
