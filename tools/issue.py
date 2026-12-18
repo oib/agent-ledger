@@ -192,6 +192,48 @@ def cmd_related(a):
     for h in search_related(a.text)[: a.limit]:
         print(f"#{h['number']} ({h['state']}) [{','.join(h['kw'])}] {h['title']}")
 
+
+def cmd_netscan(a):
+    """Backfill or refresh the auto 'Related rows' section on existing issues.
+
+    Default dry-run: prints what would change. --apply writes. The section is
+    idempotent: an existing auto-generated block is replaced, never duplicated.
+    Self-references are excluded."""
+    issues = _open_issues() if a.state == "open" else tea(f"/issues?state=all&type=issues&limit=50&page=1")
+    changed = 0
+    for i in issues:
+        n = i["number"]
+        body = i.get("body") or ""
+        hits = search_related(i.get("title", ""), exclude={n})
+        if not hits:
+            continue
+        lines = ["## Related rows (auto-searched at mint)"]
+        for h in hits[:6]:
+            lines.append(f"- #{h['number']} ({h['state']}) {h['title']}")
+        section = "\n".join(lines) + "\n"
+        import re as _re
+        pat = _re.compile(r"## Related rows \(auto-searched at mint\)\n(?:- #\d+ \(\w+\)[^\n]*\n)+\n?")
+        if pat.search(body):
+            new = pat.sub(section, body)
+            if new == body:
+                continue
+            action = "refresh"
+        else:
+            # insert after the Problem paragraph or prepend before Evidence line
+            marker = "Evidence lives on this issue"
+            if marker in body:
+                new = body.replace(marker, section + "\n" + marker, 1)
+            else:
+                new = body.rstrip() + "\n\n" + section
+            action = "insert"
+        print(f"#{n} {action}: " + ", ".join(f"#{h['number']}" for h in hits[:6]))
+        changed += 1
+        if a.apply:
+            tea(f"/issues/{n}", "PATCH", {"body": new})
+    print(f"{changed} rows {'updated' if a.apply else 'would update'}")
+
+
+
 def cmd_close(a):
     iss = find_issue(a.target)
     n = iss["number"]
@@ -474,6 +516,10 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
 
+    ns = sub.add_parser("netscan")
+    ns.add_argument("--apply", action="store_true")
+    ns.add_argument("--state", default="open", choices=["open", "all"])
+    ns.set_defaults(fn=cmd_netscan)
     r2 = sub.add_parser("related")
     r2.add_argument("text")
     r2.add_argument("--limit", type=int, default=8)
