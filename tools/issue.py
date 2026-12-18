@@ -21,6 +21,7 @@ import argparse
 import datetime
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -74,7 +75,62 @@ def find_issue(target):
     sys.exit(f"{target}: no open issue matches (closed rows are not resolved by ROW-ID; use #n)")
 
 
-def mint(target, title, owner, nxt, labels, milestone, dry_run):
+
+STOPWORDS = frozenset(
+    "the a an and or of to in on for with without when after before is are was were be been "
+    "not no never does do did has have had fails fail failure broken wrong incorrect bug fix "
+    "row problem issue sandbox test drill fuzz mesh cli mcp"
+    .split()
+)
+
+
+def keywords(text, cap=4):
+    """Distinctive tokens from a title: row-id fragments and long words, stopword-free."""
+    toks = re.findall(r"[A-Za-z][A-Za-z0-9]{3,}", text)
+    out = []
+    for t in toks:
+        tl = t.lower().strip("-_")
+        if tl in STOPWORDS or tl.isdigit():
+            continue
+        # prefer row-id style fragments (NONCE, ESCROW) in order of rarity: longest first
+        out.append(tl)
+    seen, res = set(), []
+    for t in out:
+        if t not in seen:
+            seen.add(t)
+            res.append(t)
+    return res[:cap]
+
+
+def search_related(text, exclude=None, per_kw=6):
+    """Search open+closed issues related to TEXT; returns ranked list of dicts.
+
+    Queries the forge per distinctive keyword (state=all) and ranks hits by how
+    many distinct keywords match each issue's title+body snippet. Closed rows
+    count equal — recurrences are the point of the net."""
+    kws = keywords(text)
+    if not kws:
+        return []
+    hits = {}
+    for kw in kws:
+        try:
+            batch = tea(f"/issues?state=all&type=issues&q={kw}&limit={per_kw}")
+        except SystemExit:
+            continue
+        for i in batch or []:
+            n = i.get("number")
+            if not n or (exclude and n in exclude):
+                continue
+            hay = (i.get("title", "") + " " + (i.get("body") or "")[:600]).lower()
+            hits.setdefault(n, {"issue": i, "kws": set()})
+            # count only keywords actually present in this issue (the forge q may be fuzzy)
+            hits[n]["kws"] |= {k for k in kws if k in hay}
+    ranked = sorted(hits.values(), key=lambda h: (-len(h["kws"]), h["issue"]["number"]))
+    return [{"number": h["issue"]["number"], "state": h["issue"].get("state"),
+             "title": h["issue"].get("title", "")[:90], "kw": sorted(h["kws"])} for h in ranked]
+
+
+def mint(target, title, owner, nxt, labels, milestone, dry_run, related=True):
     """Create the issue with card + labels; returns the new issue number."""
     row = {
         "id": target,
@@ -94,8 +150,18 @@ def mint(target, title, owner, nxt, labels, milestone, dry_run):
             sys.exit(f"owner {owner!r} not in LEDGER_OWNERS={rowcard.OWNERS}; pass --owner only for a real lane")
         names.append(f"owner/{owner}")
     ids = label_ids(names)
+    rel_section = ""
+    rel_hits = []
+    if related:
+        rel_hits = search_related(f"{target} {title}")
+    if rel_hits:
+        lines = ["## Related rows (auto-searched at mint)"]
+        for h in rel_hits[:6]:
+            lines.append(f"- #{h['number']} ({h['state']}) {h['title']}")
+        lines.append("")
+        rel_section = "\n".join(lines) + "\n"
     body = (
-        f"Row: {target}\n\nProblem: {title}\n\n"
+        f"Row: {target}\n\nProblem: {title}\n\n" + rel_section +
         "Evidence lives on this issue: the card below is the row. Comment with commit hash, repo position "
         "read before the ff, ff range; set `state/needs-verify`; do not close.\n\n" + rowcard.render(row) + "\n"
     )
@@ -112,12 +178,19 @@ def mint(target, title, owner, nxt, labels, milestone, dry_run):
     if missing:
         print(f"WARN labels not all applied on #{n}: wanted {names}, missing ids {sorted(missing)}", file=sys.stderr)
     print(f"opened #{n} for {target}: labels={sorted(names)}")
+    if rel_hits:
+        print("related: " + ", ".join(f"#{h['number']}({h['state']})" for h in rel_hits[:6]))
     return n
 
 
 def cmd_open(a):
     mint(a.row, a.title, a.owner, a.next, a.label, a.milestone, a.dry_run)
 
+
+
+def cmd_related(a):
+    for h in search_related(a.text)[: a.limit]:
+        print(f"#{h['number']} ({h['state']}) [{','.join(h['kw'])}] {h['title']}")
 
 def cmd_close(a):
     iss = find_issue(a.target)
@@ -401,6 +474,10 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
 
+    r2 = sub.add_parser("related")
+    r2.add_argument("text")
+    r2.add_argument("--limit", type=int, default=8)
+    r2.set_defaults(fn=cmd_related)
     o = sub.add_parser("open")
     o.add_argument("row")
     o.add_argument("--title", required=True)
