@@ -119,6 +119,13 @@ def keywords(text, cap=4):
 DIGEST_TITLE_PREFIXES = ("BOARD-DIGEST",)
 DIGEST_BODY_MARKERS = ("board-digest:",)
 
+# The auto-generated section itself. It sits inside body[:600] on mint-format
+# rows, so without stripping it a row's own Related list would feed keyword
+# matches for every later search — derived data generating derived data.
+RELATED_SECTION_RE = re.compile(
+    r"## Related rows \(auto-searched at mint\)\n(?:- #\d+ \(\w+\)[^\n]*\n)+\n?"
+)
+
 
 def _is_digest_row(issue):
     title = (issue.get("title") or "").upper()
@@ -135,7 +142,9 @@ def search_related(text, exclude=None, per_kw=6, cache=None, pace=0.0):
     match strength: title matches weigh 3x body-snippet matches, and a hit
     must show a title match or at least two distinct keyword hits — one
     body-only keyword is noise (the v1 weak-hit class). Digest-class rows
-    are excluded outright. Closed rows count equal — recurrences are the
+    are excluded outright, and candidates' own auto-generated Related
+    sections are stripped before matching so the net cannot feed on its
+    own output. Closed rows count equal — recurrences are the
     point of the net. ``cache`` (optional dict) memoizes keyword -> forge
     batch so batch callers (netscan) don't re-query shared keywords; failed
     queries are not cached. ``pace`` sleeps after each uncached query for
@@ -162,7 +171,7 @@ def search_related(text, exclude=None, per_kw=6, cache=None, pace=0.0):
             if not n or (exclude and n in exclude) or _is_digest_row(i):
                 continue
             title_l = (i.get("title") or "").lower()
-            body_l = (i.get("body") or "")[:600].lower()
+            body_l = RELATED_SECTION_RE.sub("", i.get("body") or "")[:600].lower()
             entry = hits.setdefault(n, {"issue": i, "title_kws": set(), "body_kws": set()})
             # count only keywords actually present in this issue (the forge q may be fuzzy)
             entry["title_kws"] |= {k for k in kws if k in title_l}
@@ -271,7 +280,7 @@ def cmd_netscan(a):
     total = len(issues)
     cache = {}
     changed = pruned = 0
-    pat = re.compile(r"## Related rows \(auto-searched at mint\)\n(?:- #\d+ \(\w+\)[^\n]*\n)+\n?")
+    pat = RELATED_SECTION_RE
     marker = "Evidence lives on this issue"
     for idx, i in enumerate(issues, 1):
         n = i["number"]

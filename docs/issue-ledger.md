@@ -130,7 +130,9 @@ pure digits dropped). Each keyword queries `state=all` issues; a hit must
 contain the keyword in its title or body snippet to count. Title matches
 weigh 3× body-snippet matches, and a hit qualifies only with a title match
 or at least two distinct keyword hits — a lone body-only keyword is noise
-and is dropped. Digest-class rows (`BOARD-DIGEST` and kin — standing
+and is dropped. Candidates' own auto-generated Related sections are
+stripped before matching, so the net cannot feed on its own output.
+Digest-class rows (`BOARD-DIGEST` and kin — standing
 auto-regenerated pages whose bodies mention every topic) are excluded
 from results entirely, as are self-references. Hits rank by weighted
 score, then keyword count, then issue number; the section keeps the top
