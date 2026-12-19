@@ -42,6 +42,34 @@ labels, and its comment thread carry everything. This file is the rule set;
   (`comment.py TARGET "Status: …" --status` edits it in place).
 - **The ledger** — every other comment, signed by role.
 
+### A row is actionable work — a trap cannot be an issue (operator ruling 2026-12-18)
+
+A row is a unit of **actionable work with a `done_when`**. A passive
+sentinel — "keep this open while instrumentation soaks / waits for the
+defect to recur" — has no possible `done_when` by construction: it can
+never close, so it becomes a zombie row that trains the board to be
+ignorable. Instrumentation itself (watchers, audit rules, alerts,
+canaries) is **infrastructure** — it lives in systemd, auditd, Prometheus,
+not in the tracker, and needs no open row to keep watching.
+
+Canonical example: aitbc#4653 (`/dev/null` perms broken fleet-wide by an
+unknown actor). The engineering work — traps deployed fleet-wide,
+mutation-tested, verified — completed the day the row was minted; what
+stayed open for days was a waiting state, not work. Closed under this
+rule with the instrumentation permanent and the reopen condition recorded
+on the thread.
+
+The correct shapes:
+
+- **Deploy the trap, close the row**, and record the binding reopen
+  condition in the close comment ("mint a fresh row when X fires"). If
+  the instrumented event ever recurs, that *event* is a new row — and it
+  opens with evidence attached, which the original never had.
+- **An unattributed one-off that cannot be reproduced is not a row** —
+  unless the actionable work is the instrumentation itself, in which case
+  the row's `done_when` is the deployment and verification of the trap,
+  and the row closes when that lands.
+
 ## Roles
 
 - **Coder**: works rows whose lane matches (`owner/<lane>` label or card
