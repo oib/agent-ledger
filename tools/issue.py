@@ -432,7 +432,9 @@ def _parse_created(issue):
 
 
 def pick_scan_rows(queues, now=None, cooling_off_s=1800):
-    """Order + filter the pick scan. `queues` is a list of (label, issues)
+    """Order + filter the pick scan: flow/needs-rework first, then
+    state/pin-gap, then state/ready, each priority-ordered within the
+    group (operator rule 2026-12-22). `queues` is a list of (label, issues)
     for flow/needs-rework, state/ready, state/pin-gap. Operator rule
     2026-12-16 (supersedes the aitbc#4596 cooling-off): unowned rows are
     NEVER pick-scan claimable — assignment is the director's call by
@@ -458,13 +460,20 @@ def pick_scan_rows(queues, now=None, cooling_off_s=1800):
             rows.append({
                 "number": i["number"],
                 "title": i.get("title", ""),
-                "rework": label == "flow/needs-rework",
+                "rework": "flow/needs-rework" in names,
+                "pingap": "state/pin-gap" in names,
                 "priority": pri,
                 "owners": owners,
                 "age_s": age,
             })
     rank_pri = {"hotfix": 0, "high": 1, "normal": 2, "low": 3}
-    rows.sort(key=lambda r: (not r["rework"], rank_pri.get(r["priority"], 2), r["number"]))
+    # Operator rule 2026-12-22: flow/needs-rework and state/pin-gap rows both
+    # outrank fresh state/ready work — a bounced fix is half-done and a pin
+    # gap is unclosed verification debt; both only grow colder. Detection
+    # reads the row's own labels, not queue membership, so a row carrying
+    # both flow/needs-rework and state/pin-gap ranks as rework regardless
+    # of which scan queue surfaced it.
+    rows.sort(key=lambda r: (not r["rework"], not r["pingap"], rank_pri.get(r["priority"], 2), r["number"]))
     return rows
 
 
@@ -480,7 +489,7 @@ def cmd_pick_scan(a):
         print("pick scan: queue empty")
         return
     for r in rows:
-        tag = "REWORK" if r["rework"] else r["priority"]
+        tag = "REWORK" if r["rework"] else "PINGAP" if r["pingap"] else r["priority"]
         owner = ",".join(r["owners"]) or "unowned"
         print(f"#{r['number']} [{tag}] {owner} — {r['title'][:90]}")
 

@@ -21,10 +21,11 @@ Keep this file next to HOLDS.md; the director lane reads it.
 - `pick` — coder self-claim: scan `state/ready` + `state/pin-gap` +
   `flow/needs-rework` rows, take one, flip `state/working` + `owner/<lane>`
   before investigating. Audit rows minted without an owner are claimed the
-  same way. `flow/needs-rework` rows rank above `priority/high` — a bounced
-  row with evidence on its thread outranks fresh work, since the fix is
-  already half-done and the mutation-negative/conflict debt only grows
-  colder. **Batch loop:** after a row is pushed for verification (evidence
+  same way. Queue order (operator rule 2026-12-22): **flow/needs-rework
+  first, then state/pin-gap, then state/ready** — a bounced row is
+  half-done and a pin gap is unclosed verification debt; both outrank
+  fresh work regardless of priority, since the mutation-negative/conflict
+  debt only grows colder. Within each group rows rank by priority. **Batch loop:** after a row is pushed for verification (evidence
   posted, labels flipped, worktree removed), rescan the three queues and
   pick the next actionable row immediately; repeat until a rescan is empty.
 

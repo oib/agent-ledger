@@ -43,8 +43,10 @@ replaces the whole set, so never PUT, and always read back.
 ## 1b. The pick scan
 
 Scan with `python3 tools/issue.py pick-scan` (or apply the same ordering
-in a hand-rolled scan): flow/needs-rework first, then priority
-hotfix/high/normal/low. **Assignment is the director's call (operator rule
+in a hand-rolled scan): **flow/needs-rework first, then state/pin-gap,
+then state/ready** (operator rule 2026-12-22) — a bounced fix is half-done
+and a pin gap is unclosed verification debt; both outrank fresh work
+regardless of priority. Within each group: priority hotfix/high/normal/low. **Assignment is the director's call (operator rule
 2026-12-16, superseding the aitbc#4596 cooling-off):** every minted row
 carries `owner/<lane>` assigned by the needed reasoning tier — **A = base**
 (routine fixes, mechanical work, docs, scripted ops), **B = one up**
