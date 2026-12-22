@@ -10,8 +10,14 @@ Keep this file next to HOLDS.md; the director lane reads it.
   (`tb <lane>` scopes to one lane). Canonical definition lives in the
   director's session notes; the output is `prompt.py --post` material.
 - `ai <lane>` — "assign issues": scan open issues for missing `owner/`
-  labels and assign them to that lane by priority. Bare `ai` distributes
-  across all idle lanes.
+  labels and assign them to that lane. Bare `ai` distributes across all
+  idle lanes. Assignment routes by **effort tier** first, priority second —
+  apply the "Minting and routing" tier mapping from `issue-ledger.md`:
+  mechanical/routine rows to the base lane, standard multi-component rows
+  one tier up, consensus-adjacent/security-critical/subtle
+  distributed-systems rows to the top lane. A mis-tiered assignment either
+  strands the row (lane hands it back) or worse, lands work the lane's
+  tier could not carry.
 - `pick` — coder self-claim: scan `state/ready` + `state/pin-gap` +
   `flow/needs-rework` rows, take one, flip `state/working` + `owner/<lane>`
   before investigating. Audit rows minted without an owner are claimed the
