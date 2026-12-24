@@ -32,7 +32,12 @@ the ledger**: every action is a signed comment (`Coder: X`, `Validator:`,
 - `tea`/`gh` writes are verified by read-back, always. Label writes use **ids**,
   never names. On Gitea POST `/labels` is additive and PUT replaces the whole
   set — prefer additive POST + per-label DELETE, avoid PUT (it silently drops
-  forgotten labels), and read the issue back after every label write.
+  forgotten labels), and read the issue back after every label write. The
+  correct tea invocation for the additive POST is `-F 'labels=[<id>]'` —
+  `-f` sends strings the API ignores silently, `-F labels=<id>` sends a bare
+  number the Go endpoint rejects, and `-F labels[]=<id>` returns what looks
+  like success but applies nothing. Only the bracket-array form applies;
+  the read-back catches every wrong shape.
 - No `state/*` label on scenario/player-reserved rows (`mark/scenario`).
 - Never put key values, passwords, or credential URLs in comments or commits.
 
