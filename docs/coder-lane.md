@@ -223,3 +223,19 @@ than deleting if it isn't yours.
   change) in the same step.
 - `state/ready` must not linger on merged fixes — confirm the fix SHA is an
   ancestor of `origin/main` before treating a row as landed.
+
+## Push failures: read WHERE the hook ran (learned 2026-12-25, lane D #5299)
+
+A push rejection naming `hook id: shell-strict-mode` is **your local
+pre-push hook chain**, not the forge. The repo's `.pre-commit-config.yaml`
+runs `shell-strict-mode` (and friends) at `stages: [pre-commit, pre-push]`,
+so `git push` can fail locally before anything reaches the server — and the
+output format looks deceptively like a server rejection. The actual
+server-side gate is exactly one thing: `00-verify-gate` on the gitea
+container, which rejects **main pushes only** when commits lack the
+`Verified-By:` trailer, with an explicit message saying so. Branches are
+never server-rejected. Diagnosis order when a push fails: (1) does the
+output mention `verify-gate`/`pre-receive` — server-side, main-only, the
+trailer is missing; (2) does it mention `hook id:` — your local chain;
+fix the local failure or push `--no-verify` with disclosure in the ledger,
+never silently.
