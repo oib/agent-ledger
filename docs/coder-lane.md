@@ -57,6 +57,19 @@ cooling-off. A row with no `owner/` label is **not** pick-scan free game:
 it waits for the director to assign a lane by the same tier mapping; lanes
 that spot an unowned row flag it for dispatch rather than claiming it.
 
+**Cross-lane picking with a claim-lock** (operator ruling 2026-12-25,
+the aitbc#5269 collision lesson — two lanes independently implemented the
+same row when one cross-picked it while its owner was silently row-active):
+a lane may pick a row owned by another lane **only after locking the claim
+visibly before any work starts** — (1) comment on the row stating the
+cross-lane intent, and (2) flip the `owner/` label to the picking lane via
+the guarded claim path, both *before* investigation or implementation
+begins. The lock is what makes duplication visible within one scan; the
+collision it prevents is not the picking itself but the invisibility of a
+lane already being row-active. Without the lock, cross-lane picking is not
+legal; a validator ruling or lane-local decision cannot substitute for it.
+An idle lane with no legal pick stands by — idle is acceptable.
+
 ## 2. Work in a dedicated worktree
 
 ```bash
