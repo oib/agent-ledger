@@ -45,7 +45,7 @@ PY = os.environ.get("LEDGER_PYTHON", sys.executable)
 STATE = os.path.join(HERE, ".close_guard_state.json")
 LOG = os.path.join(HERE, "close_guard.log")
 ACCEPT = re.compile(
-    r"^(?:\(part \d+/\d+\)\s+)?(Validator: verified\b|Validator close\b|Validator: withdrawn\b)"
+    r"^(?:\(part \d+/\d+\)\s+)?(Validator: verified\b|Validator:? close\b|Validator: withdrawn\b)"
 )  # chunked comments carry the stamp after the (part i/n) prefix
 
 ap = argparse.ArgumentParser()
