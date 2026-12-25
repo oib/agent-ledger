@@ -90,6 +90,16 @@ cd /path/to/worktrees/<lane>-<session>-<task-name>
 - Use the project's venv interpreter for commits if hooks need it.
 - Worktrees may lack submodules/`node_modules`/generated files — init what the
   tests need inside the worktree.
+- **Worktree/clone cleanup is part of row closure** (operator ruling
+  2026-12-25): when a row closes — verified, superseded, or abandoned —
+  remove the worktrees and scratch clones your session created for it, on
+  every host you created them on. A `git worktree remove` of a clean tree
+  is safe by construction; for dirty trees inspect first, then unlock +
+  `--force` only when the content is provably landed or worthless. Locked
+  worktrees accumulate silently: one session's leftover is invisible to the
+  next, and fleet /tmp partitions fill with dead verify clones. If your
+  session is ending with rows still open, leave the worktree and say so in
+  the handoff — the inheriting session owns the cleanup.
 
 ## 3. Implement + verify locally
 
