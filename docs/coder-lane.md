@@ -87,6 +87,18 @@ cd /path/to/worktrees/<lane>-<session>-<task-name>
   own namespace prefix, never on the shared parent dir.
 - Detached HEAD on current `origin/main`; never commit in the reference clone
   or another lane's worktree.
+- **Checkout roles are fixed; crossing them is the violation, in both
+  directions** (operator ruling 2026-12-25, after both directions fired the
+  same day). A production/reference checkout (`/opt/aitbc` on a fleet host,
+  any checkout services run from) is never a workspace: no commits, no
+  train-building, no matter how convenient the host — lane A lost nothing
+  only because a wave defect accidentally stopped before the reset step.
+  And a lane workspace is never a pristine source: never clone it, never
+  treat its `main` as upstream truth — the validator cloned `/opt/aitbc`
+  on the IDE host (a lane workspace carrying an unlanded train) and pushed
+  18 unreviewed commits to main as a fast-forward before anyone noticed.
+  Verify clones come from the forge, always; work happens in worktrees,
+  always. The checkout you did not create has a role you did not choose.
 - Use the project's venv interpreter for commits if hooks need it.
 - Worktrees may lack submodules/`node_modules`/generated files — init what the
   tests need inside the worktree.
