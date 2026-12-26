@@ -24,6 +24,17 @@ the ledger**: every action is a signed comment (`Coder: X`, `Validator:`,
   runs sweeps. Does not self-verify.
 - **Operator** (human): rulings, holds, fund/key/deploy gates.
 
+## The project workspace
+
+This harness assumes the project has a **workspace folder that is not a git
+checkout** — one dedicated folder per project holding `AGENTS.md`/`AGENTS/`,
+`TOPOLOGY.md`, `credentials/` (chmod 700, never in any repo), `tasks/`,
+`plan/`, `scenarios/`, `worktree/` (lane worktrees — lanes never work in the
+pristine clones), `scratch/` (sweepable), `archive/`, `backups/`, `bin/`,
+`scripts/`, `tools/`, `tmp/`, `land/`, `docs/`. Git clones live separately
+(`~/repos/<name>/`). See `docs/project-workspace.md` — set it up before the
+first lane session.
+
 ## Rules that will bite you
 
 - Read `docs/issue-ledger.md` and `docs/coder-lane.md` **before** acting — the

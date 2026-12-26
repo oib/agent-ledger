@@ -15,13 +15,25 @@ friend's forge reachable. All commands assume Debian 13; adjust otherwise.
 - [ ] TLS/reverse proxy if the forge is not LAN-only (`ROOT_URL`,
       `REVERSE_PROXY_TRUSTED_PROXIES`).
 
-## 2. Lane host packages
+## 2. Project workspace
+
+- [ ] Create the project workspace folder per `docs/project-workspace.md` —
+      a dedicated folder that is NOT a git checkout (`~/windsurf/<project>/`
+      or `~/workspace/<project>/`), with at least the load-bearing five:
+      `AGENTS.md`, `credentials/` (chmod 700), `scratch/`, `worktree/`,
+      `tasks/`. Git clones live separately (convention `~/repos/<name>/`).
+- [ ] Write the first `AGENTS.md` (project conventions, the workspace-vs-repo
+      rule, live-ops rules) and `TOPOLOGY.md` if hosts exist.
+- [ ] Verify: a file dropped in `scratch/` is definitionally sweepable —
+      durable things have their homes from day one.
+
+## 3. Lane host packages
 
 - [ ] `docs/packages.md` §B on every machine that will run lanes:
       `git python3 python3-yaml openssh-client curl ca-certificates`.
 - [ ] Verify: `python3 -c "import yaml"` and `git --version`.
 
-## 3. Accounts and access
+## 4. Accounts and access
 
 - [ ] `tea login add` for the operator account; verify `tea whoami` inside a
       git checkout.
@@ -30,7 +42,7 @@ friend's forge reachable. All commands assume Debian 13; adjust otherwise.
       the ledger repo). Save tokens to the secrets store — shown once.
 - [ ] `tea login add` per lane host for each bot; verify `tea logins`.
 
-## 4. The ledger repo
+## 5. The ledger repo
 
 - [ ] Create the private ledger repo on the forge (or confirm it exists).
       The product repo's issues can be the ledger, or a dedicated repo.
@@ -42,7 +54,7 @@ friend's forge reachable. All commands assume Debian 13; adjust otherwise.
 - [ ] Verify config resolves:
       `cd <agent-ledger> && python3 tools/issue.py queue` (empty queues are fine).
 
-## 5. Labels and templates
+## 6. Labels and templates
 
 - [ ] Edit `tools/bootstrap_labels.py` `AREAS`/env list for the project, then
       `python3 tools/bootstrap_labels.py --dry-run` → real run.
@@ -50,7 +62,7 @@ friend's forge reachable. All commands assume Debian 13; adjust otherwise.
       check `state/needs-verify` exists (the validator queue marker).
 - [ ] `.gitea/ISSUE_TEMPLATE/task.md` is picked up automatically on Gitea.
 
-## 6. Smoke test (do this on the ledger repo itself)
+## 7. Smoke test (do this on the ledger repo itself)
 
 - [ ] `python3 tools/issue.py open BOOTSTRAP-SMOKE-1 --title "bootstrap check" --next "close me"`
 - [ ] `python3 tools/issue.py brief BOOTSTRAP-SMOKE-1`
@@ -59,7 +71,7 @@ friend's forge reachable. All commands assume Debian 13; adjust otherwise.
 - [ ] `python3 tools/close_guard.py --dry-run` runs clean.
 - [ ] Close the smoke issue stays closed on the next `close_guard.py` run.
 
-## 7. Guards and sweeps (cron)
+## 8. Guards and sweeps (cron)
 
 - [ ] `close_guard.py` on a schedule — e.g. cron every 10 min:
       `*/10 * * * * cd /path/to/agent-ledger && /usr/bin/python3 tools/close_guard.py >> /var/log/close_guard.log 2>&1`
@@ -67,7 +79,7 @@ friend's forge reachable. All commands assume Debian 13; adjust otherwise.
       minimal environment).
 - [ ] Optional: `state_label_sweep.py --dry-run` monthly.
 
-## 8. Hand over
+## 9. Hand over
 
 - [ ] Give the friend `README.md` + `docs/issue-ledger.md` +
       `docs/coder-lane.md` + `docs/prompts.md` (lane session openers).

@@ -36,6 +36,8 @@ docs/
   packages.md            Debian packages for the forge container and lane hosts
   bot-accounts.md        lane bot users, scoped tokens, tea logins
   operator-shorthand.md  single-word operator commands (tb, ai, pick, verify, deploy, q)
+  project-workspace.md   the project workspace folder — where ops state lives
+                         (NOT a git checkout): credentials, tasks, worktrees
 ledger.env.example
 HOLDS.example.md         template for the binding operator-holds file
 .gitea/ISSUE_TEMPLATE/task.md
@@ -47,7 +49,10 @@ HOLDS.example.md         template for the binding operator-holds file
 container with Gitea + PostgreSQL + Redis from scratch (~30–45 min).
 
 1. **Clone** this repo next to your project checkout (or inside it — the tools
-   only need a git context for `tea`).
+   only need a git context for `tea`). Also set up the **project workspace**
+   folder per `docs/project-workspace.md` — a dedicated, non-git folder where
+   credentials, wave plans, lane worktrees, and scratch live. The harness
+   runs from there; the clones stay pristine.
 
 2. **Configure** — copy `ledger.env.example` values into your env:
 
