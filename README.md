@@ -23,6 +23,7 @@ tools/
   comment.py          guarded ledger comments (secret/idle/length checks, chunking)
   prompt.py           generate + post "Prompt:" comments for a row
   verify.py           post "Validator: verified <sha>" stamps
+  webhook_inbox.py    forge webhook -> spool listener (see docs/webhook-inbox.md)
   close_guard.py      cron guard: auto-reopen issues closed without validation
   state_label_sweep.py strip live state/* labels from closed issues
   bootstrap_labels.py create the label taxonomy on a fresh repo
@@ -42,6 +43,8 @@ skills/              agent skills for the workflow itself (core, per-role lanes,
   operator-shorthand.md  single-word operator commands (tb, ai, pick, verify, deploy, q)
   session-topology.md    small vs large team shapes: which roles share a session,
                          countings, reasoning tiers (A/B/C), director assignments
+  webhook-inbox.md       install/use of the webhook spooler — push-style notice
+                         of ledger activity for the director session
   project-workspace.md   the project workspace folder — where ops state lives
                          (NOT a git checkout): credentials, tasks, worktrees
 ledger.env.example
