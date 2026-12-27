@@ -45,6 +45,18 @@ host, it is not an audit check. Sandboxed copies are where mutations live.
 
 ## PLAYER — mutations only in sandboxes/replicas, NEVER live
 
+### The standing-grant pattern
+
+Value operations inside a sandbox (wallets, transfers, spends, mints) need
+NO per-action approval **when a standing operator grant exists** — sandbox
+tokens are worthless by construction and the exercise is the point. Check
+the project's doctrine for the grant before asking; the ask-loop is correct
+only when no grant exists. The grant never covers: live chains, production-
+adjacent scenarios, keys existing outside the sandbox, boundary-crossing
+actions. Before transacting, verify the boundary markers (chain-ids, env
+paths, host/container names) and quote them in evidence — the proof that
+you are inside the sandbox is part of the work.
+
 ### Rehearsal design
 
 - **Rebuild at the exact pin.** A rehearsal of near-enough bytes is

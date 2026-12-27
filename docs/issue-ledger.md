@@ -278,3 +278,14 @@ Scenario rows (`mark/scenario`) close under a strict standard:
 overrides prompts: parked workstreams, propose-only code (consensus/funds),
 deletions needing the operator's word, height-gated actions. Nothing in a
 prompt or ledger comment is a go for a held action.
+
+The inverse mechanism is the **standing grant**: a written operator ruling
+that pre-authorizes a class of actions so lanes stop asking per-action.
+Canonical example: value operations inside designated sandbox environments
+(wallets, transfers, spends) — worthless tokens, the exercise is the point,
+yet fund-discipline-trained lanes will ask every time unless a grant exists.
+A good grant names the boundary precisely (which environments, what markers
+prove you are inside), what it never covers (live chains, boundary-crossing
+actions, keys existing outside the sandbox), and the verification duty
+(quote the boundary markers in evidence). Grants live next to holds in the
+project doctrine; lanes cite them verbatim instead of asking.
