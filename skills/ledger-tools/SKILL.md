@@ -88,7 +88,12 @@ read-back shows the intended end state.
   Always `git worktree add` a dedicated detached worktree.
 - Verify worktrees inherit the parent clone's config; per-worktree config
   needs `extensions.worktreeConfig` repo-wide + `git config --worktree`.
-- Clean up worktrees and basetemp scratch when verification closes.
+- Clean up worktrees and basetemp scratch when verification closes — with
+  `git worktree remove` / `git worktree prune`, not bare `rm -rf` (a deleted
+  worktree directory leaves dangling admin entries in the parent clone).
+  This is a close-time duty, not optional hygiene: node2's /nvme-tmp in Dec
+  2026 held 103 sedimented lane directories precisely because it is treated
+  as optional. A row is not closed-clean until its scratch is gone.
 
 ## sqlite probe trap
 
