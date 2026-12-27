@@ -32,7 +32,12 @@ tea api -l <login> -X POST repos/<o>/<r>/issues/<n>/labels -F 'labels=[<id>]'
   `-f` sends strings the API ignores; `-F labels=<id>` is rejected;
   `-F labels[]=<id>` returns apparent success but applies NOTHING.
 - Use label IDs, never names. IDs per repo:
-  `tea api repos/<o>/<r>/labels` once, then cache.
+  `tea api 'repos/<o>/<r>/labels?limit=100'` once, then cache — **the list
+  endpoint paginates** (default page size 50) and owner/* labels often sit
+  on page 2. An unpaginated lookup silently returns empty, the POST then
+  carries an empty/invalid id and silently no-ops — the read-back is the
+  only thing that catches it. Passing `labels=[]` looks exactly like
+  success.
 
 **Label REMOVE** (per-label, correct form):
 ```
