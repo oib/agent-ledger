@@ -46,7 +46,14 @@ tea api -l <login> -X DELETE repos/<o>/<r>/issues/<n>/labels/<id>
 - **NEVER DELETE the collection endpoint** (`.../issues/<n>/labels`) —
   it wipes ALL the row's labels. This has happened; restoration required
   knowing the prior set. Capture the current label list BEFORE any label
-  write, every time.
+  write, every time. The trap in practice: a per-label DELETE whose id
+  variable came back EMPTY (paginated lookup missed) collapses the URL
+  to `.../labels/` — the collection wipe. Never run any label mutation
+  with an empty id; abort and re-look-up (try `page=1/2` explicitly —
+  `limit=` alone may not lift the page cap). Recovery if it happens: the
+  issue timeline endpoint records the label set (`.../issues/<n>/timeline`,
+  events typed `label`) — the simultaneous removals at one timestamp ARE
+  the wiped set.
 - PUT replaces the whole set — silently drops forgotten labels. Prefer
   additive POST + per-label DELETE.
 
