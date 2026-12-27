@@ -1,0 +1,84 @@
+---
+name: ledger-tools
+description: Mechanical traps in the agent-ledger tooling — comment.py guards, tea/Gitea label-write shapes, read-back verification, commit wrappers, verify refs. Load before any ledger write.
+category: software-development
+---
+
+# Ledger tooling — mechanical traps
+
+Every rule here was learned from a real accident. The read-back catches
+every wrong shape — but only if you do it.
+
+## comment.py
+
+- Refuses: secrets, bare 64-hex (use `--allow-hex` for public hashes),
+  idle comments ("idle"/"ack"/"waiting"), bodies >1500 chars without
+  `--long` (which auto-chunks into `(part i/n)`).
+- File input: `python3 tools/comment.py <ROW> --file /tmp/x.md`.
+  **Never** pass the file PATH as a positional argument — that posts the
+  literal path string as the comment. This has happened more than once.
+- Env needed: `LEDGER_REPO`, `LEDGER_CHECKOUT`, `LEDGER_GITEA_LOGIN`
+  (the lane's bot login — writes carry the lane identity).
+- The one `Status:` comment: `--status` edits in place. Everything else
+  is append-only — never edit or delete ledger history.
+
+## tea / Gitea label writes — the accident-prone surface
+
+**Label ADD** (additive, correct form):
+```
+tea api -l <login> -X POST repos/<o>/<r>/issues/<n>/labels -F 'labels=[<id>]'
+```
+- Only the bracket-array form `-F 'labels=[<id>]'` applies.
+  `-f` sends strings the API ignores; `-F labels=<id>` is rejected;
+  `-F labels[]=<id>` returns apparent success but applies NOTHING.
+- Use label IDs, never names. IDs per repo:
+  `tea api repos/<o>/<r>/labels` once, then cache.
+
+**Label REMOVE** (per-label, correct form):
+```
+tea api -l <login> -X DELETE repos/<o>/<r>/issues/<n>/labels/<id>
+```
+- **NEVER DELETE the collection endpoint** (`.../issues/<n>/labels`) —
+  it wipes ALL the row's labels. This has happened; restoration required
+  knowing the prior set. Capture the current label list BEFORE any label
+  write, every time.
+- PUT replaces the whole set — silently drops forgotten labels. Prefer
+  additive POST + per-label DELETE.
+
+**Read-back is mandatory**: after every write, GET the issue and print
+the resulting labels/state. POSTs can fail silently (form-encoding),
+DELETEs can hit the wrong target. The write is not done until the
+read-back shows the intended end state.
+
+## Push verification — refs-verified means read back
+
+- A push claim requires `git ls-remote origin <ref>` output in evidence.
+  Objects fetchable BY SHA alone are not pushed work — commit objects
+  can be retrievable without any ref pointing at them.
+- Verify refs: `git push origin <sha>:refs/heads/verify-<ROW>`, then
+  ls-remote read-back. One canonical ref per row.
+
+## Commit wrappers
+
+- Where the project provides one (e.g. `git-vcommit`), use it — pre-commit
+  hooks run for minutes; backgrounding/interleaving makes a no-op commit
+  look exactly like a landed one. The wrapper's verdict line is the only
+  truth: `<sha>` means HEAD moved, failure means it did not. Never chain
+  past a bare `git commit` trusting hooks.
+- Server-side verify-gates may require trailers (e.g. `Verified-By:`) —
+  a pre-receive rejection naming the missing trailer means amend + re-sign,
+  not force anything.
+
+## Worktrees
+
+- Lanes share clones on the same host. NEVER work or checkout in a shared
+  clone — branch switches under another session are a real incident class.
+  Always `git worktree add` a dedicated detached worktree.
+- Verify worktrees inherit the parent clone's config; per-worktree config
+  needs `extensions.worktreeConfig` repo-wide + `git config --worktree`.
+- Clean up worktrees and basetemp scratch when verification closes.
+
+## sqlite probe trap
+
+`sqlite3 <path>` silently CREATES an empty db on a wrong path — verify
+the path before probing, or your "empty result" is an artifact.

@@ -39,6 +39,8 @@ first lane session.
 
 - Read `docs/issue-ledger.md` and `docs/coder-lane.md` **before** acting — the
   label, ledger, and close rules are strict and enforced by `close_guard.py`.
+  `docs/session-topology.md` explains how roles map to sessions (small and
+  large shapes, reasoning tiers, director assignments).
 - `comment.py` refuses secrets, idle comments, and un-chunked long comments.
 - `tea`/`gh` writes are verified by read-back, always. Label writes use **ids**,
   never names. On Gitea POST `/labels` is additive and PUT replaces the whole
@@ -51,6 +53,16 @@ first lane session.
   the read-back catches every wrong shape.
 - No `state/*` label on scenario/player-reserved rows (`mark/scenario`).
 - Never put key values, passwords, or credential URLs in comments or commits.
+
+## Skills
+
+`skills/` ships `SKILL.md` operational guides for the workflow itself —
+`agent-ledger` (core), `ledger-coder`, `ledger-validator`, `ledger-director`,
+`ledger-auditor-player`, `ledger-tools` — so lane sessions are self-briefing
+instead of depending on prompt authors remembering the read-first list.
+Bootstrap with `skills/install.sh` (symlinks into `~/.config/devin/skills`
+by default; `--target`/`--copy`/`--force` options, existing skills are never
+clobbered without `--force`).
 
 ## Tools
 

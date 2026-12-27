@@ -33,9 +33,15 @@ docs/
   tea-cli.md          tea/Gitea API quirks + GitHub notes
   prompts.md          copy-ready session prompts per lane
   self-hosting-gitea.md  Incus container + Gitea/Postgres/Redis install guide
+skills/              agent skills for the workflow itself (core, per-role lanes,
+                     tooling traps) — `skills/install.sh` bootstraps them into
+                     the agent's skills directory so every lane session is
+                     self-briefing
   packages.md            Debian packages for the forge container and lane hosts
   bot-accounts.md        lane bot users, scoped tokens, tea logins
   operator-shorthand.md  single-word operator commands (tb, ai, pick, verify, deploy, q)
+  session-topology.md    small vs large team shapes: which roles share a session,
+                         countings, reasoning tiers (A/B/C), director assignments
   project-workspace.md   the project workspace folder — where ops state lives
                          (NOT a git checkout): credentials, tasks, worktrees
 ledger.env.example

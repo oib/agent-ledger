@@ -90,6 +90,9 @@ The correct shapes:
 - **Operator** (human): rulings, holds, anything touching keys/funds/env/
   deletions. Holds live in `HOLDS.md` (see `LEDGER_HOLDS`) and override
   everything.
+- **Auditor** (read-only everywhere) and **player** (sandboxes only) are the
+  two measurement roles — see `docs/session-topology.md` for their definition
+  and for how roles map to sessions in small and large team shapes.
 
 ## Minting and routing
 
